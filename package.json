@@ -3,6 +3,9 @@
     "version": "4.3.0",
     "description": "Ergonomic keyboard layout generator",
     "author": "Bán Dénes <mr@zealot.hu>",
+    "contributors": [
+        "Marco Massarelli <marco.massarelli@gmail.com> (https://github.com/ceoloide)"
+    ],
     "license": "MIT",
     "homepage": "https://ergogen.xyz",
     "repository": "github:ergogen/ergogen",
