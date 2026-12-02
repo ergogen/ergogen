@@ -53,9 +53,7 @@ const dump_structure = (obj, depth=-1, prefix='', breadcrumbs=[]) => {
 const stages = ['points', 'outlines', 'cases', 'pcbs', 'footprints']
 
 // integration cases that intentionally only check that processing succeeds
-const smoke_tests = new Set([
-    'outlines/builtin_shapes.yaml'
-])
+const smoke_tests = new Set([])
 
 const resolve_output = (obj, stem) => {
     if (a.type(obj)() != 'object') return undefined

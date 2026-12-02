@@ -1,42 +1,70 @@
 points:
   zones:
-    matrix:
-    # a rotated point and its mirror image, so that every shape is placed in each orientation
+    # an unrotated point at the origin, so that the shapes keep the numbers of their source (with y flipped, and less any built-in origin)
+    plain:
+    # rotated points, stacked far enough apart that no two placements touch
     rotated:
-      anchor:
-        shift: [30, 0]
-        rotate: 30
-      mirror.distance: 100
+      anchor.shift: [0, 40]
+      key.padding: 30
+      rows:
+        quarter.adjust.rotate: 90
+        eighth.adjust.rotate: 45
+        sixteenth.adjust.rotate: 22.5
+  # each point has a mirror image 40mm to its right, more than twice the reach of any shape right of its point
+  # (15.24mm for promicro), so that no shape touches its own copy
+  mirror.distance: 40
 outlines:
-  # there is no reference, as the shapes are free to change: this only shows that each of them can be placed
-  shapes:
+  # every built-in shape has a reference, so a change to its geometry, mirroring or rotated placement shows up as a diff
+  # each shape on the plain point and its mirror image
+  alps:
     - what: alps
-      where: true
+      where: /plain/
+  choc_hotswap_socket:
     - what: choc_hotswap_socket
-      where: true
+      where: /plain/
+  choc_v1:
     - what: choc_v1
-      where: true
+      where: /plain/
+  choc_v2:
     - what: choc_v2
-      where: true
+      where: /plain/
+  debug:
     - what: debug
-      where: true
+      where: /plain/
+  ergogen_logo:
     - what: ergogen_logo
-      where: true
+      where: /plain/
+  jstph:
     - what: jstph
-      where: true
+      where: /plain/
+  mx:
     - what: mx
-      where: true
+      where: /plain/
+  mx_hotswap_socket:
     - what: mx_hotswap_socket
-      where: true
+      where: /plain/
+  oled:
     - what: oled
-      where: true
+      where: /plain/
+  promicro:
     - what: promicro
-      where: true
+      where: /plain/
+  rgb:
     - what: rgb
-      where: true
+      where: /plain/
+  rotary:
     - what: rotary
-      where: true
+      where: /plain/
+  scrollwheel:
     - what: scrollwheel
-      where: true
+      where: /plain/
+  trrs:
     - what: trrs
-      where: true
+      where: /plain/
+  # an asymmetric shape and the orientation arrows on the rotated points and their mirror images
+  debug_rotated:
+    - what: debug
+      where: /rotated/
+  mx_hotswap_socket_rotated:
+    - what: mx_hotswap_socket
+      where: /rotated/
