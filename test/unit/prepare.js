@@ -528,235 +528,244 @@ describe('Prepare', function() {
     })
 
     it('concat', function() {
-        // should concatenate references and literals
-        const config1 = {
-            meta: {
-                name: 'ThinkCorney',
-                version: 'v1-b1',
-                name_full: '$concat(meta.name, "-", meta.version)'
+        // concat
+        {
+            // should concatenate references and literals
+            const config1 = {
+                meta: {
+                    name: 'ThinkCorney',
+                    version: 'v1-b1',
+                    name_full: '$concat(meta.name, "-", meta.version)'
+                }
             }
-        }
-        const unnested = p.unnest(config1)
-        const result1 = p.concat(unnested)
-        result1.meta.name_full.should.equal('ThinkCorney-v1-b1')
+            const unnested = p.unnest(config1)
+            const result1 = p.concat(unnested)
+            result1.meta.name_full.should.equal('ThinkCorney-v1-b1')
 
-        // should handle multiple references and literals
-        const config2 = {
-            a: 'foo',
-            b: 'bar',
-            c: 'baz',
-            res: '$concat(a, " and ", b, " and ", c)'
-        }
-        p.concat(config2).res.should.equal('foo and bar and baz')
-
-        // should handle references to non-string values
-        const config4 = {
-            name: 'engine',
-            version: 4.0,
-            res: '$concat(name, ": ", version)'
-        }
-        p.concat(config4).res.should.equal('engine: 4')
-
-        // should throw on circular dependencies
-        const config5 = {
-            a: '$concat(b)',
-            b: '$concat(a)'
-        }
-        p.concat.bind(this, config5).should.throw('Circular dependency')
-
-        // should throw on unresolved references
-        const config6 = {
-            res: '$concat(nonexistent)'
-        }
-        p.concat.bind(this, config6).should.throw('Could not resolve reference')
-
-        // should handle nested quotes of different types
-        const config8 = {
-            res: '$concat("it\'s a test", \'he said "hello"\')'
-        }
-        p.concat(config8).res.should.equal('it\'s a testhe said "hello"')
-
-        // should handle empty or whitespace-only arguments
-        const config9 = {
-            empty: '$concat()',
-            whitespace: '$concat( )',
-            mixed: '$concat(a, , b)',
-            a: 'foo',
-            b: 'bar'
-        }
-        const res9 = p.concat(config9)
-        res9.empty.should.equal('')
-        res9.whitespace.should.equal('')
-        res9.mixed.should.equal('foobar')
-    })
-
-    it('concat escapes', function() {
-        const config = {a: 'foo', b: 'bar'}
-        const concat = res => p.concat({...config, res}).res
-
-        // a trailing escaped backslash closes the literal, in both quote styles
-        concat(String.raw`$concat("folder\\", "file")`).should.equal(String.raw`folder\file`)
-        concat(String.raw`$concat('folder\\', 'file')`).should.equal(String.raw`folder\file`)
-
-        // even and odd runs of backslashes before a quote
-        concat(String.raw`$concat("a\\\\")`).should.equal(String.raw`a\\`)
-        concat(String.raw`$concat("a\\\"b")`).should.equal(String.raw`a\"b`)
-        concat(String.raw`$concat('a\\\'b')`).should.equal(String.raw`a\'b`)
-
-        // a single escaped quote
-        concat(String.raw`$concat("say \"hi\"")`).should.equal('say "hi"')
-
-        // nested calls and references after such literals
-        concat(String.raw`$concat("x\\", $concat(a, "\\"), b)`).should.equal(String.raw`x\foo\bar`)
-    })
-
-    it('concat line terminators', function() {
-        const concat = res => p.concat({res}).res
-
-        // a backslash before a line terminator is kept, in both quote styles
-        for (const terminator of ['\n', '\r', '\u2028', '\u2029', '\r\n']) {
-            concat(`$concat("a\\${terminator}b")`).should.equal(`a\\${terminator}b`)
-            concat(`$concat('a\\${terminator}b')`).should.equal(`a\\${terminator}b`)
-        }
-
-        // an escaped backslash before a line terminator still pairs up
-        concat('$concat("a\\\\\nb")').should.equal('a\\\nb')
-    })
-
-    it('concat syntax', function() {
-        const config = {a: 'foo', b: 'bar', c: 'baz'}
-        const concat = res => p.concat({...config, res}).res
-        const invalid = res => p.concat.bind(this, {...config, res})
-
-        // sibling calls and trailing tokens
-        invalid('$concat("a") + $concat("b")').should.throw('Invalid $concat expression')
-        invalid('$concat(a) - $concat(b, c)').should.throw('trailing')
-        invalid('$concat(a))').should.throw('trailing')
-        invalid('$concat(a) ').should.throw('trailing')
-
-        // extra tokens inside an argument
-        invalid('$concat("a" + "b")').should.throw('unexpected "+"')
-        invalid('$concat(a b)').should.throw('unexpected "b"')
-        invalid('$concat((a)').should.throw('unexpected "("')
-        invalid('$concat(a(b))').should.throw('unexpected "("')
-        invalid('$concat("a""b")').should.throw('unexpected """')
-        invalid('$concat($concat(a)b)').should.throw('unexpected "b"')
-
-        // a single quote character is not a literal
-        invalid('$concat(")').should.throw('unterminated')
-        invalid('$concat(\')').should.throw('unterminated')
-        invalid('$concat("abc)').should.throw('unterminated')
-        invalid('$concat("abc\\').should.throw('unterminated')
-
-        // a missing closing parenthesis is still validated
-        invalid('$concat(').should.throw('missing closing parenthesis')
-        invalid('$concat(a').should.throw('missing closing parenthesis')
-        invalid('$concat("a"').should.throw('missing closing parenthesis')
-        invalid('$concat(a, $concat(b)').should.throw('missing closing parenthesis')
-
-        // errors name the field
-        invalid('$concat(a').should.throw('at "res"')
-
-        // nested calls and empty arguments stay valid
-        concat('$concat(a, $concat("-", $concat(b, c)))').should.equal('foo-barbaz')
-        concat('$concat( a ,b , )').should.equal('foobar')
-        concat('$concat(,)').should.equal('')
-
-        // strings that are not a $concat expression are left alone
-        concat('concat(a)').should.equal('concat(a)')
-        concat(' $concat(a)').should.equal(' $concat(a)')
-        concat('prefix $concat(a)').should.equal('prefix $concat(a)')
-        concat('$concat').should.equal('$concat')
-    })
-
-    it('concat references', function() {
-        // string, number and boolean primitives, including falsy ones
-        p.concat({
-            zero: 0,
-            no: false,
-            yes: true,
-            arr: ['p', 'q'],
-            res: '$concat(zero, no, yes, arr.1)'
-        }).res.should.equal('0falsetrueq')
-
-        // objects, arrays and null are rejected
-        p.concat.bind(this, {meta: {x: 1}, res: '$concat(meta)'}).should.throw('should be a string, number or boolean, not object')
-        p.concat.bind(this, {arr: ['a', 'b'], res: '$concat(arr)'}).should.throw('not array')
-        p.concat.bind(this, {nothing: null, res: '$concat(nothing)'}).should.throw('not null')
-
-        // paths through primitives and inherited properties do not resolve
-        p.concat.bind(this, {a: 'x', res: '$concat(a.b)'}).should.throw('Could not resolve reference "a.b"')
-        p.concat.bind(this, {res: '$concat(constructor)'}).should.throw('Could not resolve reference')
-        p.concat.bind(this, {s: 'abc', res: '$concat(s.toString)'}).should.throw('Could not resolve reference "s.toString"')
-        // while own properties of a referenced string do
-        p.concat({s: 'abc', res: '$concat(s.length, "-", s.0)'}).res.should.equal('3-a')
-
-        // a failed lookup does not mutate the config
-        const config = {a: {}, res: '$concat(missing.sub, a.deeper.still)'}
-        p.concat.bind(this, config).should.throw('Could not resolve reference "missing.sub"')
-        config.should.deep.equal({a: {}, res: '$concat(missing.sub, a.deeper.still)'})
-        const config2 = {a: {}, res: '$concat(a.deeper.still)'}
-        p.concat.bind(this, config2).should.throw('Could not resolve reference "a.deeper.still"')
-        config2.should.deep.equal({a: {}, res: '$concat(a.deeper.still)'})
-
-        // paths through null or undefined values do not resolve
-        p.concat.bind(this, {nothing: null, res: '$concat(nothing.sub)'}).should.throw('Could not resolve reference "nothing.sub"')
-        p.concat.bind(this, {nothing: undefined, res: '$concat(nothing.sub)'}).should.throw('Could not resolve reference "nothing.sub"')
-
-        // cycles through nested calls are still detected
-        p.concat.bind(this, {a: '$concat("x", $concat(a))'}).should.throw('Circular dependency')
-    })
-
-    it('concat breadcrumbs', function() {
-        const invalid = config => p.concat.bind(this, config)
-
-        // errors inside a referenced field name that field, not the one referencing it
-        invalid({a: '$concat(b)', b: '$concat(missing)'}).should.throw('reference "missing" in $concat at "b"')
-        invalid({a: '$concat(b)', b: '$concat(oops'}).should.throw('"$concat(oops" at "b"')
-        invalid({a: '$concat(b)', b: '$concat(c)', c: {}}).should.throw('Reference "c" in $concat at "b"')
-        invalid({meta: {
-            title: '$concat(meta.board, " rev ", meta.rev)',
-            board: '$concat(meta.prefix, "-split")',
-            rev: 2
-        }}).should.throw('reference "meta.prefix" in $concat at "meta.board"')
-
-        // array elements are named the same way, whether referenced or visited first
-        invalid({res: '$concat(list.1)', list: ['x', '$concat(missing)']}).should.throw('at "list.[1]"')
-        invalid({list: ['x', '$concat(missing)'], res: '$concat(list.1)'}).should.throw('at "list.[1]"')
-
-        // a cycle is reported at the field where it closes
-        invalid({a: '$concat(b)', b: '$concat(c)', c: '$concat(b)'}).should.throw('"$concat(c)" at "b"')
-        invalid({list: ['$concat(list.0)']}).should.throw('"$concat(list.0)" at "list.[0]"')
-    })
-
-    it('concat reuse', function() {
-        // a referenced field is resolved once and used everywhere
-        p.concat({meta: {
-            title: '$concat(meta.board, " rev ", meta.rev)',
-            board: '$concat(meta.prefix, "-split")',
-            prefix: 'corney',
-            rev: 2
-        }}).meta.should.deep.equal({title: 'corney-split rev 2', board: 'corney-split', prefix: 'corney', rev: 2})
-
-        // a dotted key and the nested field it spells out stay separate
-        p.concat({
-            x: 'x',
-            y: 'y',
-            'a.b': '$concat(x)',
-            a: {b: '$concat(y)'}
-        }).should.deep.equal({x: 'x', y: 'y', 'a.b': 'x', a: {b: 'y'}})
-
-        // each level references the previous one twice, so following every
-        // reference again would read "l0" 2^40 times to resolve "l40"
-        let reads = 0
-        const chain = {
-            get l0() {
-                // fail at once rather than hang
-                if (++reads > 10) throw new Error('"l0" was read too often')
-                return ''
+            // should handle multiple references and literals
+            const config2 = {
+                a: 'foo',
+                b: 'bar',
+                c: 'baz',
+                res: '$concat(a, " and ", b, " and ", c)'
             }
+            p.concat(config2).res.should.equal('foo and bar and baz')
+
+            // should handle references to non-string values
+            const config4 = {
+                name: 'engine',
+                version: 4.0,
+                res: '$concat(name, ": ", version)'
+            }
+            p.concat(config4).res.should.equal('engine: 4')
+
+            // should throw on circular dependencies
+            const config5 = {
+                a: '$concat(b)',
+                b: '$concat(a)'
+            }
+            p.concat.bind(this, config5).should.throw('Circular dependency')
+
+            // should throw on unresolved references
+            const config6 = {
+                res: '$concat(nonexistent)'
+            }
+            p.concat.bind(this, config6).should.throw('Could not resolve reference')
+
+            // should handle nested quotes of different types
+            const config8 = {
+                res: '$concat("it\'s a test", \'he said "hello"\')'
+            }
+            p.concat(config8).res.should.equal('it\'s a testhe said "hello"')
+
+            // should handle empty or whitespace-only arguments
+            const config9 = {
+                empty: '$concat()',
+                whitespace: '$concat( )',
+                mixed: '$concat(a, , b)',
+                a: 'foo',
+                b: 'bar'
+            }
+            const res9 = p.concat(config9)
+            res9.empty.should.equal('')
+            res9.whitespace.should.equal('')
+            res9.mixed.should.equal('foobar')
         }
-        for (let i = 1; i <= 40; i++) chain[`l${i}`] = `$concat(l${i - 1}, l${i - 1})`
-        p.concat(chain).l40.should.equal('')
+
+        // concat escapes
+        {
+            const config = {a: 'foo', b: 'bar'}
+            const concat = res => p.concat({...config, res}).res
+
+            // a trailing escaped backslash closes the literal, in both quote styles
+            concat(String.raw`$concat("folder\\", "file")`).should.equal(String.raw`folder\file`)
+            concat(String.raw`$concat('folder\\', 'file')`).should.equal(String.raw`folder\file`)
+
+            // even and odd runs of backslashes before a quote
+            concat(String.raw`$concat("a\\\\")`).should.equal(String.raw`a\\`)
+            concat(String.raw`$concat("a\\\"b")`).should.equal(String.raw`a\"b`)
+            concat(String.raw`$concat('a\\\'b')`).should.equal(String.raw`a\'b`)
+
+            // a single escaped quote
+            concat(String.raw`$concat("say \"hi\"")`).should.equal('say "hi"')
+
+            // nested calls and references after such literals
+            concat(String.raw`$concat("x\\", $concat(a, "\\"), b)`).should.equal(String.raw`x\foo\bar`)
+        }
+
+        // concat line terminators
+        {
+            const concat = res => p.concat({res}).res
+
+            // a backslash before a line terminator is kept, in both quote styles
+            for (const terminator of ['\n', '\r', '\u2028', '\u2029', '\r\n']) {
+                concat(`$concat("a\\${terminator}b")`).should.equal(`a\\${terminator}b`)
+                concat(`$concat('a\\${terminator}b')`).should.equal(`a\\${terminator}b`)
+            }
+
+            // an escaped backslash before a line terminator still pairs up
+            concat('$concat("a\\\\\nb")').should.equal('a\\\nb')
+        }
+
+        // concat syntax
+        {
+            const config = {a: 'foo', b: 'bar', c: 'baz'}
+            const concat = res => p.concat({...config, res}).res
+            const invalid = res => p.concat.bind(this, {...config, res})
+
+            // sibling calls and trailing tokens
+            invalid('$concat("a") + $concat("b")').should.throw('Invalid $concat expression')
+            invalid('$concat(a) - $concat(b, c)').should.throw('trailing')
+            invalid('$concat(a))').should.throw('trailing')
+            invalid('$concat(a) ').should.throw('trailing')
+
+            // extra tokens inside an argument
+            invalid('$concat("a" + "b")').should.throw('unexpected "+"')
+            invalid('$concat(a b)').should.throw('unexpected "b"')
+            invalid('$concat((a)').should.throw('unexpected "("')
+            invalid('$concat(a(b))').should.throw('unexpected "("')
+            invalid('$concat("a""b")').should.throw('unexpected """')
+            invalid('$concat($concat(a)b)').should.throw('unexpected "b"')
+
+            // a single quote character is not a literal
+            invalid('$concat(")').should.throw('unterminated')
+            invalid('$concat(\')').should.throw('unterminated')
+            invalid('$concat("abc)').should.throw('unterminated')
+            invalid('$concat("abc\\').should.throw('unterminated')
+
+            // a missing closing parenthesis is still validated
+            invalid('$concat(').should.throw('missing closing parenthesis')
+            invalid('$concat(a').should.throw('missing closing parenthesis')
+            invalid('$concat("a"').should.throw('missing closing parenthesis')
+            invalid('$concat(a, $concat(b)').should.throw('missing closing parenthesis')
+
+            // errors name the field
+            invalid('$concat(a').should.throw('at "res"')
+
+            // nested calls and empty arguments stay valid
+            concat('$concat(a, $concat("-", $concat(b, c)))').should.equal('foo-barbaz')
+            concat('$concat( a ,b , )').should.equal('foobar')
+            concat('$concat(,)').should.equal('')
+
+            // strings that are not a $concat expression are left alone
+            concat('concat(a)').should.equal('concat(a)')
+            concat(' $concat(a)').should.equal(' $concat(a)')
+            concat('prefix $concat(a)').should.equal('prefix $concat(a)')
+            concat('$concat').should.equal('$concat')
+        }
+
+        // concat references
+        {
+            // string, number and boolean primitives, including falsy ones
+            p.concat({
+                zero: 0,
+                no: false,
+                yes: true,
+                arr: ['p', 'q'],
+                res: '$concat(zero, no, yes, arr.1)'
+            }).res.should.equal('0falsetrueq')
+
+            // objects, arrays and null are rejected
+            p.concat.bind(this, {meta: {x: 1}, res: '$concat(meta)'}).should.throw('should be a string, number or boolean, not object')
+            p.concat.bind(this, {arr: ['a', 'b'], res: '$concat(arr)'}).should.throw('not array')
+            p.concat.bind(this, {nothing: null, res: '$concat(nothing)'}).should.throw('not null')
+
+            // paths through primitives and inherited properties do not resolve
+            p.concat.bind(this, {a: 'x', res: '$concat(a.b)'}).should.throw('Could not resolve reference "a.b"')
+            p.concat.bind(this, {res: '$concat(constructor)'}).should.throw('Could not resolve reference')
+            p.concat.bind(this, {s: 'abc', res: '$concat(s.toString)'}).should.throw('Could not resolve reference "s.toString"')
+            // while own properties of a referenced string do
+            p.concat({s: 'abc', res: '$concat(s.length, "-", s.0)'}).res.should.equal('3-a')
+
+            // a failed lookup does not mutate the config
+            const config = {a: {}, res: '$concat(missing.sub, a.deeper.still)'}
+            p.concat.bind(this, config).should.throw('Could not resolve reference "missing.sub"')
+            config.should.deep.equal({a: {}, res: '$concat(missing.sub, a.deeper.still)'})
+            const config2 = {a: {}, res: '$concat(a.deeper.still)'}
+            p.concat.bind(this, config2).should.throw('Could not resolve reference "a.deeper.still"')
+            config2.should.deep.equal({a: {}, res: '$concat(a.deeper.still)'})
+
+            // paths through null or undefined values do not resolve
+            p.concat.bind(this, {nothing: null, res: '$concat(nothing.sub)'}).should.throw('Could not resolve reference "nothing.sub"')
+            p.concat.bind(this, {nothing: undefined, res: '$concat(nothing.sub)'}).should.throw('Could not resolve reference "nothing.sub"')
+
+            // cycles through nested calls are still detected
+            p.concat.bind(this, {a: '$concat("x", $concat(a))'}).should.throw('Circular dependency')
+        }
+
+        // concat breadcrumbs
+        {
+            const invalid = config => p.concat.bind(this, config)
+
+            // errors inside a referenced field name that field, not the one referencing it
+            invalid({a: '$concat(b)', b: '$concat(missing)'}).should.throw('reference "missing" in $concat at "b"')
+            invalid({a: '$concat(b)', b: '$concat(oops'}).should.throw('"$concat(oops" at "b"')
+            invalid({a: '$concat(b)', b: '$concat(c)', c: {}}).should.throw('Reference "c" in $concat at "b"')
+            invalid({meta: {
+                title: '$concat(meta.board, " rev ", meta.rev)',
+                board: '$concat(meta.prefix, "-split")',
+                rev: 2
+            }}).should.throw('reference "meta.prefix" in $concat at "meta.board"')
+
+            // array elements are named the same way, whether referenced or visited first
+            invalid({res: '$concat(list.1)', list: ['x', '$concat(missing)']}).should.throw('at "list.[1]"')
+            invalid({list: ['x', '$concat(missing)'], res: '$concat(list.1)'}).should.throw('at "list.[1]"')
+
+            // a cycle is reported at the field where it closes
+            invalid({a: '$concat(b)', b: '$concat(c)', c: '$concat(b)'}).should.throw('"$concat(c)" at "b"')
+            invalid({list: ['$concat(list.0)']}).should.throw('"$concat(list.0)" at "list.[0]"')
+        }
+
+        // concat reuse
+        {
+            // a referenced field is resolved once and used everywhere
+            p.concat({meta: {
+                title: '$concat(meta.board, " rev ", meta.rev)',
+                board: '$concat(meta.prefix, "-split")',
+                prefix: 'corney',
+                rev: 2
+            }}).meta.should.deep.equal({title: 'corney-split rev 2', board: 'corney-split', prefix: 'corney', rev: 2})
+
+            // a dotted key and the nested field it spells out stay separate
+            p.concat({
+                x: 'x',
+                y: 'y',
+                'a.b': '$concat(x)',
+                a: {b: '$concat(y)'}
+            }).should.deep.equal({x: 'x', y: 'y', 'a.b': 'x', a: {b: 'y'}})
+
+            // each level references the previous one twice, so following every
+            // reference again would read "l0" 2^40 times to resolve "l40"
+            let reads = 0
+            const chain = {
+                get l0() {
+                    // fail at once rather than hang
+                    if (++reads > 10) throw new Error('"l0" was read too often')
+                    return ''
+                }
+            }
+            for (let i = 1; i <= 40; i++) chain[`l${i}`] = `$concat(l${i - 1}, l${i - 1})`
+            p.concat(chain).l40.should.equal('')
+        }
     })
 })

@@ -346,29 +346,53 @@ describe('SVG', function() {
         })
     })
 
-    // the markup fixtures, end to end through a loaded bundle
-    describe('bundle loading', function() {
+    it('bundle loading', async function() {
+        // the markup fixtures, end to end through a loaded bundle
+        const checks = []
         for (const [title, [text, expected]] of Object.entries(accepted)) {
-            it(title, async function() {
+            checks.push([title, async () => {
                 if (typeof expected == 'string') {
                     await via_bundle(text).should.be.rejectedWith(expected)
                 } else {
                     (await via_bundle(text)).should.deep.equal(expected)
                 }
-            })
+            }])
         }
         for (const [title, [text, expected]] of Object.entries(rejected)) {
-            it(title, async function() {
+            checks.push([title, async () => {
                 const error = await via_bundle(text).should.be.rejected
                 error.message.should.include('SVG outline "svg_bundle_test"')
                 error.message.should.include(expected)
-            })
+            }])
         }
-    })
-
-    it('bundled svg outlines take no paths', async function() {
         // fixed path data cannot take an ignored `paths` option
-        await via_bundle(doc(`<path d="${square}"/>`), {paths: far_square}).should.be.rejectedWith('Unexpected key "paths" within field "outlines.o.0"')
+        checks.push(['bundled svg outlines take no paths', async () => {
+            await via_bundle(doc(`<path d="${square}"/>`), {paths: far_square}).should.be.rejectedWith('Unexpected key "paths" within field "outlines.o.0"')
+        }])
+
+        // every check runs, so that one failure does not hide the others
+        const failures = []
+        for (const [title, check] of checks) {
+            try {
+                await check()
+            } catch (ex) {
+                failures.push([title, ex])
+            }
+        }
+        if (failures.length == 1) {
+            // the original error keeps its expected and actual values for the diff
+            const [[title, ex]] = failures
+            ex.message = `${title}: ${ex.message}`
+            throw ex
+        }
+        if (failures.length) {
+            throw new Error(`${failures.length} bundle loading checks failed:\n\n` + failures.map(([title, ex]) => {
+                const values = ex.actual !== undefined && ex.expected !== undefined
+                    ? `\n    expected: ${JSON.stringify(ex.expected)}\n    actual: ${JSON.stringify(ex.actual)}`
+                    : ''
+                return `${title}: ${ex.message}${values}`
+            }).join('\n\n'))
+        }
     })
 
     it('build transform', async function() {
@@ -451,7 +475,7 @@ describe('SVG', function() {
         }
     })
 
-    describe('outline', function() {
+    it('outline', async function() {
 
         const square = 'M 0 0 L 10 0 L 10 10 L 0 10 Z'
         const inner = 'M 3 3 L 7 3 L 7 7 L 3 7 Z'
@@ -475,7 +499,8 @@ describe('SVG', function() {
         }
         const reject = (part, snippet) => shape(part).should.be.rejectedWith(snippet)
 
-        it('accuracy', async function() {
+        // accuracy
+        {
             // only a missing accuracy gets the default, and it has to be positive and finite
             await reject({paths: square, accuracy: 0}, 'Field "outlines.o.0.accuracy" should be a positive finite number')
             await reject({paths: square, accuracy: -1}, 'should be a positive finite number')
@@ -483,9 +508,10 @@ describe('SVG', function() {
             await reject({paths: square, accuracy: 'a'}, 'Field "outlines.o.0.accuracy" should be of type number')
             ;(await shape({paths: square, accuracy: 0.01})).chains.should.equal(1)
             ;(await shape({paths: square})).chains.should.equal(1)
-        })
+        }
 
-        it('resist', async function() {
+        // resist
+        {
             // a source point at x 0 and its mirror at x 40
             const points = {zones: {matrix: null}, mirror: {distance: 40}}
             const x_span = async part => (await shape(part, points)).bounds.map(([x]) => x)
@@ -502,9 +528,10 @@ describe('SVG', function() {
             ;(await x_span({...mirrored, what: 'debug'})).should.deep.equal([35, 41])
             ;(await x_span({...mirrored, what: 'debug', resist: true})).should.deep.equal([39, 45])
             await reject({paths: flag, resist: 'yes'}, 'Field "outlines.o.0.resist" should be of type boolean')
-        })
+        }
 
-        it('curve accuracy', async function() {
+        // curve accuracy
+        {
             const curve = async part => {
                 const model = (await svg_outline(part)).yaml
                 let paths = 0
@@ -526,9 +553,10 @@ describe('SVG', function() {
             // and an elliptical arc as well
             ;(await curve({paths: elliptical, accuracy: 10})).should.deep.equal({paths: 5, bounds: [[0, 0], [40, 10.005936]], length: 88.449285})
             ;(await curve({paths: elliptical, accuracy: 0.01})).should.deep.equal({paths: 39, bounds: [[0, 0], [40, 10]], length: 88.44237})
-        })
+        }
 
-        it('validation without placements', async function() {
+        // validation without placements
+        {
             // paths are validated when the part is set up, even when nothing gets placed
             const unplaced = (paths, snippet) => shape({paths, where: false}).should.be.rejectedWith(snippet)
             await unplaced('', 'Path 0 for SVG outline "outlines.o.0" cannot be empty')
@@ -547,25 +575,30 @@ describe('SVG', function() {
             await unplaced([square, `${square} X`], 'Path 1 for SVG outline "outlines.o.0" has invalid path data, unexpected "X" at offset 30')
             // valid paths without placements produce nothing
             ;(await svg_outline({paths: square, where: false})).yaml.models.export.models.should.deep.equal({})
-        })
+        }
 
-        it('import errors', async function() {
+        // import errors
+        {
             // importer exceptions are named, with the original as their cause
             const cause = new Error('importer failure')
             sinon.stub(m.importer, 'fromSVGPathData').callThrough().onSecondCall().throws(cause)
             const error = await shape({paths: [square, inner], where: false}).should.be.rejectedWith('Path 1 for SVG outline "outlines.o.0" could not be imported: importer failure')
             error.cause.should.equal(cause)
-        })
+            sinon.restore()
+        }
 
-        it('normalized path data', async function() {
+        // normalized path data
+        {
             // compact path data reaches makerjs with its tokens separated, so it reads the same numbers
             // so the compressed arc flags give a closed half circle, not NaN geometry
             const spy = sinon.spy(m.importer, 'fromSVGPathData')
             ;(await shape({paths: 'M10 0h-10a5,5 0 0110,0z'})).should.deep.equal({bounds: [[0, 0], [10, 5]], chains: 1})
             spy.firstCall.args[0].should.equal('M 10 0 h -10 a 5 5 0 0 1 10 0 z')
-        })
+            sinon.restore()
+        }
 
-        it('repeated horizontal and vertical lines', async function() {
+        // repeated horizontal and vertical lines
+        {
             // makerjs reads only the first argument of "H" and "V", so repeats must match explicit commands
             const outline = async paths => {
                 const model = (await svg_outline({paths})).yaml
@@ -582,9 +615,10 @@ describe('SVG', function() {
                 ;(await outline(explicit)).should.deep.equal(expected, explicit)
                 ;(await outline(repeated)).should.deep.equal(expected, repeated)
             }
-        })
+        }
 
-        it('degenerate arcs', async function() {
+        // degenerate arcs
+        {
             // arcs with a zero radius or coinciding endpoints are drawn as lines, so no stray arc remains
             const outline = async paths => {
                 const {yaml, dxf} = await svg_outline({paths})
@@ -617,9 +651,10 @@ describe('SVG', function() {
             // while nearly coinciding endpoints fail, instead of leaving a stray arc or a misplaced circle
             await reject({paths: 'M0 0 L10 0 A5 5 0 0 1 10 1e-9 L10 10 L0 10 Z'}, 'Path 0 for SVG outline "outlines.o.0" has an arc to "10 1e-9"')
             await reject({paths: 'M0.1 0 h0.2 A5 5 0 1 1 0.3 0 L10 0 L10 10 L0.1 10 Z'}, 'whose endpoints nearly coincide')
-        })
+        }
 
-        it('every path is closed', async function() {
+        // every path is closed
+        {
             // loose segments only
             await reject({paths: 'M 0 0 L 10 10'}, 'check failed for path 0')
             // a closed and an open subpath within one path
@@ -630,25 +665,29 @@ describe('SVG', function() {
             await reject({paths: [square, '']}, 'Path 1 for SVG outline "outlines.o.0" cannot be empty')
             await reject({paths: [square, 'M 5 5']}, 'Path 1 for SVG outline "outlines.o.0" does not contain any geometry')
             await reject({paths: [open, square]}, 'check failed for path 0')
-        })
+        }
 
-        it('topology', async function() {
+        // topology
+        {
             // subpaths within a single path keep their holes and crossings
             ;(await shape({paths: `${square} ${inner}`})).should.deep.equal({bounds: [[0, -10], [10, 0]], chains: 2})
             ;(await shape({paths: `${square} ${shifted}`})).should.deep.equal({bounds: [[0, -15], [15, 0]], chains: 2})
             // separate paths are unioned
             ;(await shape({paths: [square, inner]})).should.deep.equal({bounds: [[0, -10], [10, 0]], chains: 1})
             ;(await shape({paths: [square, shifted]})).should.deep.equal({bounds: [[0, -15], [15, 0]], chains: 1})
-        })
+        }
 
-        it('import once per part', async function() {
+        // import once per part
+        {
             const spy = sinon.spy(m.importer, 'fromSVGPathData')
             const points = {zones: {matrix: {columns: {a: null, b: null, c: null}}}}
             ;(await shape({paths: [square, inner]}, points)).chains.should.equal(3)
             spy.callCount.should.equal(2)
-        })
+            sinon.restore()
+        }
 
-        it('independent placements', async function() {
+        // independent placements
+        {
             // every placement (mirrored or not) gets its own copy of the cached shape
             const points = {zones: {matrix: {columns: {a: null, b: null}}}, mirror: {distance: 60}}
             const results = await ergogen.process({points, outlines: {
@@ -670,14 +709,15 @@ describe('SVG', function() {
                 [[39, 0], [41, 4]],
                 [[58, 0], [60, 4]],
             ])
-        })
+        }
 
-        it('fixed paths', async function() {
+        // fixed paths
+        {
             // the built-in socket has its own path data, so `paths` would be silently ignored
             await ergogen.process({
                 points: {zones: {matrix: null}},
                 outlines: {o: [{what: 'choc_hotswap_socket', where: true, paths: square}]}
             }).should.be.rejectedWith('Unexpected key "paths" within field "outlines.o.0"')
-        })
+        }
     })
 })
