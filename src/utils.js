@@ -21,7 +21,7 @@ const deep = exports.deep = (obj, key, val) => {
 
 exports.template = (str, vals={}) => {
     const regex = /\{\{([^}]*)\}\}/g
-    return str.replace(regex, (_, key) => (deep(vals, key) || '') + '')
+    return str.replace(regex, (_, key) => (deep(vals, key) ?? '') + '')
 }
 
 const eq = exports.eq = (a=[], b=[]) => {
