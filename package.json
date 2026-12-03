@@ -21,6 +21,7 @@
         "coverage": "nyc --reporter=html --reporter=text npm test"
     },
     "dependencies": {
+        "@jscad/modeling": "^2.12.6",
         "fs-extra": "^11.3.2",
         "hull": "github:ceoloide/hull#4a8a9147f9f4fcbaf0c8a91a4e8f1b6092b2ca18",
         "js-yaml": "^4.2.0",
