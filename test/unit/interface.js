@@ -384,6 +384,7 @@ describe('Interface', function() {
         // no "points clause" means we're over the engine check, so it "succeeded"
         const accepted = val => engine(val).should.be.rejectedWith('points clause')
         const rejected = val => engine(val).should.be.rejectedWith('satisfy')
+        const mistyped = val => engine(val).should.be.rejectedWith('Field "config.meta.engine" should be of type string!')
         return Promise.all([
             engine('invalid').should.be.rejectedWith('Invalid'),
             // same version, or an older minor or patch
@@ -392,6 +393,19 @@ describe('Interface', function() {
             accepted('1.2.0'),
             accepted('1.1.9'),
             accepted('1'),
+            accepted('1.2'),
+            // unquoted yaml values that aren't strings
+            mistyped(1.2),
+            mistyped(1),
+            mistyped(true),
+            mistyped([1, 2]),
+            mistyped({major: 1}),
+            mistyped(0),
+            mistyped(false),
+            mistyped(NaN),
+            // unset values skip the check
+            accepted(null),
+            accepted(''),
             // newer minor or patch
             rejected('1.2.4'),
             rejected('1.3.0'),
