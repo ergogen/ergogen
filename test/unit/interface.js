@@ -1,7 +1,6 @@
 const m = require('makerjs')
 const yaml = require('js-yaml')
 const ergogen = require('../../src/ergogen')
-const version = require('../../package.json').version
 const {fixture} = require('../helpers/fixture')
 
 // fixtures
@@ -379,11 +378,26 @@ describe('Interface', function() {
     })
 
     it('engine', async function() {
+        // pinned by test/helpers/version.js
+        ergogen.version.should.equal('1.2.3')
+        const engine = val => ergogen.process({'meta.engine': val})
+        // no "points clause" means we're over the engine check, so it "succeeded"
+        const accepted = val => engine(val).should.be.rejectedWith('points clause')
+        const rejected = val => engine(val).should.be.rejectedWith('satisfy')
         return Promise.all([
-            ergogen.process({'meta.engine': 'invalid'}).should.be.rejectedWith('Invalid'),
-            ergogen.process({'meta.engine': '0.1.2'}).should.be.rejectedWith('satisfy'),
-            // no "points clause" means we're over the engine check, so it "succeeded"
-            ergogen.process({'meta.engine': `${version}`}).should.be.rejectedWith('points clause')
+            engine('invalid').should.be.rejectedWith('Invalid'),
+            // same version, or an older minor or patch
+            accepted('1.2.3'),
+            accepted('v1.2.3-develop'),
+            accepted('1.2.0'),
+            accepted('1.1.9'),
+            accepted('1'),
+            // newer minor or patch
+            rejected('1.2.4'),
+            rejected('1.3.0'),
+            // different major
+            rejected('0.1.2'),
+            rejected('2.0.0')
         ])
     })
 
