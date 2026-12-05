@@ -479,6 +479,18 @@ describe('Prepare', function() {
             }
         }).should.deep.equal({})
 
+        // a falsy $skip keeps the declaration, but not the key itself
+        p.parameterize({
+            kept: {
+                a: 1,
+                $skip: false
+            }
+        }).should.deep.equal({
+            kept: {
+                a: 1
+            }
+        })
+
         p.parameterize({
             decl: {
                 a: 'PAR',
