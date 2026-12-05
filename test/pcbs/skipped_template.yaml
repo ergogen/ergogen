@@ -1,0 +1,18 @@
+points.zones.matrix:
+pcbs:
+  # shared by both boards, never built on its own
+  base:
+    $skip: true
+    footprints.switch:
+      what: mx
+      where: true
+      params:
+        from: a
+        to: b
+  solder:
+    $extends: pcbs.base
+    $skip: false
+  hotswap:
+    $extends: pcbs.base
+    $skip: false
+    footprints.switch.params.hotswap: true
