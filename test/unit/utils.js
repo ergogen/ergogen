@@ -153,6 +153,7 @@ describe('Utils', function() {
         u.semver('1.0').should.deep.equal(expected)
         u.semver.bind(this, '1.', 'name').should.throw()
         u.semver.bind(this, 'invalid', 'name').should.throw()
+        u.semver.bind(this, 1.2, 'name').should.throw('Field "name" should be of type string!')
     })
 
     it('satisfies', function() {
