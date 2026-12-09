@@ -1,0 +1,15 @@
+units:
+  pad: 2
+points.zones.matrix:
+  key:
+    column_net: 4
+pcbs.main.footprints:
+  - what: diode
+    where: true
+    params: {from: "1", to: u}
+  - what: diode
+    where: true
+    params: {from: pad, to: "2 * 3"}
+  - what: diode
+    where: true
+    params: {from: "{{column_net}}", to: ""}

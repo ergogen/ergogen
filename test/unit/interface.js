@@ -415,6 +415,37 @@ describe('Interface', function() {
         ])
     })
 
+    it('pcb nets', async function() {
+        const net = params => ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [{what: 'diode', where: true, params}]
+        })
+        const mistyped = val => net({from: val, to: 'row'})
+            .should.be.rejectedWith('Field "pcbs.main.footprints.0.params.from" should be of type string!')
+        await Promise.all([
+            mistyped(1),
+            mistyped(true),
+            mistyped([1]),
+            mistyped({}),
+            mistyped(null),
+            net({to: 'row'}).should.be.rejectedWith('Field "pcbs.main.footprints.0.params.from" should be of type string!')
+        ])
+        // math constants and Object.prototype names also register as ordinary nets
+        const pcb = (await ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [
+                {what: 'diode', where: true, params: {from: 'e', to: 'pi'}},
+                {what: 'diode', where: true, params: {from: 'toString', to: 'constructor'}},
+                {what: 'diode', where: true, params: {from: 'hasOwnProperty', to: 'e'}}
+            ]
+        })).pcbs.main
+        pcb.should.contain('(net 1 "e")')
+        pcb.should.contain('(net 2 "pi")')
+        pcb.should.contain('(net 3 "toString")')
+        pcb.should.contain('(net 4 "constructor")')
+        pcb.should.contain('(net 5 "hasOwnProperty")')
+    })
+
     it('svg', async function() {
         const result_svg = await ergogen.process(medium, {svg: true})
         result_svg.should.have.nested.property('outlines.export.svg')

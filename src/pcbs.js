@@ -109,9 +109,10 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         if (['string', 'number', 'boolean', 'array', 'object'].includes(type)) {
             parsed_params[param_name] = value
         } else if (type == 'net') {
-            const net = a.sane(value, `${name}.params.${param_name}`, 'string')(units)
-            const index = net_indexer(net)
-            parsed_params[param_name] = net_obj(net, index)
+            // checked by js type, as a.type would evaluate strings like "1" or "u" as math
+            a.assert(typeof value == 'string', `Field "${name}.params.${param_name}" should be of type string!`)
+            const index = net_indexer(value)
+            parsed_params[param_name] = net_obj(value, index)
         } else { // anchor
             let parsed_anchor = anchor(value, `${name}.params.${param_name}`, points, point)(units)
             parsed_anchor.y = -parsed_anchor.y // kicad mirror, as per usual
@@ -184,11 +185,12 @@ exports.parse = (config, points, outlines, units) => {
         }
 
         // making a global net index registry
-        const nets = {"": 0}
+        const nets = new Map([['', 0]])
         const net_indexer = net => {
-            if (nets[net] !== undefined) return nets[net]
-            const index = Object.keys(nets).length
-            return nets[net] = index
+            if (nets.has(net)) return nets.get(net)
+            const index = nets.size
+            nets.set(net, index)
+            return index
         }
         // and a component indexer
         const component_registry = {}
@@ -226,7 +228,7 @@ exports.parse = (config, points, outlines, units) => {
 
         // finalizing nets
         const nets_arr = []
-        for (const [net, index] of Object.entries(nets)) {
+        for (const [net, index] of nets) {
             nets_arr.push(net_obj(net, index))
         }
 
