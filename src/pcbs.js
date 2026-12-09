@@ -41,6 +41,8 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
     a.unexpected(config, name, ['what', 'params'])
     const what = a.in(config.what, `${name}.what`, Object.keys(footprint_types))
     const fp = footprint_types[what]
+    const fp_params = fp.params === undefined ? {} : fp.params
+    a.assert(a.type(fp_params)() == 'object', `Footprint "${what}" params should be an object!`)
     const original_params = config.params || {}
 
     // param sanitization
@@ -52,11 +54,11 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         const mirror_overrides = a.sane(original_params.mirror, `${name}.params.mirror`, 'object')()
         params = prep.extend(params, mirror_overrides)
     }
-    a.unexpected(params, `${name}.params`, Object.keys(fp.params))
+    a.unexpected(params, `${name}.params`, Object.keys(fp_params))
 
     // parsing parameters
     const parsed_params = {}
-    for (const [param_name, param_def] of Object.entries(fp.params)) {
+    for (const [param_name, param_def] of Object.entries(fp_params)) {
 
         // expand param definition shorthand
         let parsed_def = param_def

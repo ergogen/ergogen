@@ -178,6 +178,7 @@ exports.parameterize = config => traverse(config, config, [], (target, key, val,
 
     // explicitly skipped (probably intermediate) template, remove (by not setting it)
     if (val.$skip) return
+    delete val.$skip
 
     // nothing to do here, just pass the original value through
     if (!params && !args) {

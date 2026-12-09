@@ -188,6 +188,13 @@ const exists = (...args) => fs.existsSync(args.reduce(joiner, ''))
 const { execSync } = require('child_process')
 const dircompare = require('dir-compare')
 
+// CLI processes get the same pinned version as this one
+// appending keeps the preload that nyc uses to cover them
+const exec_options = {env: {
+    ...process.env,
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} -r ./test/helpers/version.js`
+}}
+
 const cli_what = what ? what.filter(w => w.startsWith('cli')) : ['cli']
 
 for (let w of cli_what) {
@@ -201,17 +208,13 @@ for (let w of cli_what) {
                 const command = read(t, 'command')
                 const output_path = exists(t, 'path') ? read(t, 'path') : 'output'
                 fs.removeSync(output_path)
-                const version_regex = /\bv\d+\.\d+\.\d+(\-develop)?\b/
                 // correct execution
                 if (!exists(t, 'error')) {
                     let ref_log = ''
                     if (exists(t, 'log')) {
-                        ref_log = read(t, 'log')
-                            .replace(version_regex, '<version>')
-                            .replace(lineends, '\n')
+                        ref_log = read(t, 'log').replace(lineends, '\n')
                     }
-                    const actual_log = execSync(command).toString()
-                        .replace(version_regex, '<version>')
+                    const actual_log = execSync(command, exec_options).toString()
                         .replace(lineends, '\n')
                     if (dump) {
                         fs.writeFileSync(path.join(t, 'log'), actual_log)
@@ -245,7 +248,7 @@ for (let w of cli_what) {
                         .filter(line => line.length > 0)
                         .join('\n')
                     try {
-                        execSync(command, {stdio: 'pipe'})
+                        execSync(command, {...exec_options, stdio: 'pipe'})
                         throw 'should_have_thrown'
                     } catch (ex) {
                         if (ex === 'should_have_thrown') {

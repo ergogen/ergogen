@@ -66,7 +66,8 @@ exports.parse = (config, outlines, units) => {
 
             let base
             if (what == 'outline') {
-                const extrude = a.sane(part.extrude || 1, `${part_qname}.extrude`, 'number')(units)
+                const extrude = a.sane(part.extrude === undefined ? 1 : part.extrude, `${part_qname}.extrude`, 'number')(units)
+                a.assert(extrude !== 0, `Field "${part_qname}.extrude" should not be 0!`)
                 const outline = outlines[name]
                 a.assert(outline, `Field "${part_qname}.name" does not name a valid outline!`)
                 // This is a hack to separate multiple calls to the same outline with different extrude values

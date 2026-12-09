@@ -1,0 +1,12 @@
+units:
+  lip: 0
+points.zones.matrix: {}
+outlines:
+  square:
+    - what: rectangle
+      where: true
+      size: [5, 5]
+cases:
+  flat:
+    - name: square
+      extrude: lip
