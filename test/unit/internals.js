@@ -4,6 +4,7 @@ const kicad8 = require('../../src/templates/kicad8')
 const jszip = require('jszip')
 const ergogen = require('../../src/ergogen')
 const io = require('../../src/io')
+const footprints = require('../../src/footprints')
 const whats = require('../../src/outlines')._whats
 
 describe('Internals', function() {
@@ -137,6 +138,80 @@ describe('Internals', function() {
             'outlines/dup.js': 'module.exports = () => {}',
             'outlines/dup.svg': '<svg><path d="M 0 0 L 10 0 L 10 10 Z" /></svg>'
         })).should.be.rejectedWith('Duplicate outline "dup" in bundle!')
+    })
+
+    it('should place parameterless custom footprints and validate params', async function() {
+        const registry_before = Object.keys(footprints)
+        const body = p => `(module bare (layer F.Cu) ${p.at} (fp_text reference ${p.ref}))`
+        const config_for = (what, extra={}) => ({
+            points: {zones: {matrix: null}},
+            pcbs: {board: {footprints: {mark: {what, ...extra}}}}
+        })
+        const mirrored_config_for = (what, extra={}) => ({
+            points: {mirror: 50, zones: {matrix: {anchor: {shift: [10, 20]}}}},
+            pcbs: {board: {footprints: {mark: {what, where: true, asym: 'both', ...extra}}}}
+        })
+        const added = [
+            'bare_empty_params',
+            'bare_no_params',
+            'bare_undefined_params',
+            'bare_bundled',
+            'bare_invalid_params'
+        ]
+
+        try {
+            ergogen.inject('footprint', 'bare_empty_params', {params: {}, body})
+            ergogen.inject('footprint', 'bare_no_params', {body})
+            ergogen.inject('footprint', 'bare_undefined_params', {params: undefined, body})
+
+            // omitting params or setting it to undefined matches params: {}
+            const expected = (await ergogen.process(config_for('bare_empty_params'))).pcbs.board
+            expected.should.contain('(module bare (layer F.Cu) (at 0 0 0) (fp_text reference _1))')
+            await ergogen.process(config_for('bare_no_params')).should.eventually.have.nested.property('pcbs.board', expected)
+            await ergogen.process(config_for('bare_no_params', {params: {}})).should.eventually.have.nested.property('pcbs.board', expected)
+            await ergogen.process(config_for('bare_undefined_params')).should.eventually.have.nested.property('pcbs.board', expected)
+
+            // mirrored placement matches params: {}
+            const expected_mirrored = (await ergogen.process(mirrored_config_for('bare_empty_params'))).pcbs.board
+            expected_mirrored.should.contain('(module bare (layer F.Cu) (at 10 -20 0) (fp_text reference _1))')
+            expected_mirrored.should.contain('(module bare (layer F.Cu) (at 90 -20 0) (fp_text reference _2))')
+            await ergogen.process(mirrored_config_for('bare_no_params')).should.eventually.have.nested.property('pcbs.board', expected_mirrored)
+            await ergogen.process(mirrored_config_for('bare_no_params', {params: {mirror: {}}})).should.eventually.have.nested.property('pcbs.board', expected_mirrored)
+
+            // bundled footprint without params loads and places the same way
+            const zip = new jszip()
+            zip.file('footprints/bare_bundled.js', 'module.exports = {\n    body: p => `(module bare (layer F.Cu) ${p.at} (fp_text reference ${p.ref}))`\n}')
+            zip.file('config.yaml', [
+                'points:',
+                '  zones:',
+                '    matrix:',
+                'pcbs:',
+                '  board:',
+                '    footprints:',
+                '      mark:',
+                '        what: bare_bundled'
+            ].join('\n'))
+            const [config_text, injections] = await io.unpack(zip)
+            for (const [type, name, value] of injections) ergogen.inject(type, name, value)
+            await ergogen.process(config_text).should.eventually.have.nested.property('pcbs.board', expected)
+
+            // unexpected params in config are still rejected, including mirror overrides
+            await ergogen.process(config_for('bare_no_params', {params: {foo: 1}}))
+                .should.be.rejectedWith('Unexpected key "foo" within field "pcbs.board.footprints.mark.params"!')
+            await ergogen.process(mirrored_config_for('bare_no_params', {params: {mirror: {foo: 1}}}))
+                .should.be.rejectedWith('Unexpected key "foo" within field "pcbs.board.footprints.mark.params"!')
+
+            // defined non-object params on the footprint itself are rejected
+            for (const bad of [null, [], 'bad', 123, false]) {
+                ergogen.inject('footprint', 'bare_invalid_params', {params: bad, body})
+                await ergogen.process(config_for('bare_invalid_params'))
+                    .should.be.rejectedWith('Footprint "bare_invalid_params" params should be an object!')
+            }
+        } finally {
+            for (const name of added) delete footprints[name]
+        }
+
+        Object.keys(footprints).should.deep.equal(registry_before)
     })
 })
 
