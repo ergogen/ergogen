@@ -210,6 +210,7 @@ const path = (config, name, points, outlines, units) => {
     a.unexpected(config, `${name}`, ['segments'])
     const segments = a.sane(config.segments, `${name}.segments`, 'array')()
     const segments_points = [];
+    const segments_accuracy = []
     for(const [index, segment] of segments.entries()) {
       a.in(segment.type, `${name}.segments.${index}.type`, ['line', 'arc', 's_curve', 'bezier'])
       segments_points.push(a.sane(segment.points, `${name}.segments.${index}.points`, 'array')())
@@ -217,6 +218,11 @@ const path = (config, name, points, outlines, units) => {
       switch (segment.type) {
        case 'bezier':
           a.unexpected(segment, `${name}.segments.${index}`, ['type', `points`, 'accuracy'])
+          if (segment.accuracy !== undefined) {
+            const accuracy = a.sane(segment.accuracy, `${name}.segments.${index}.accuracy`, 'number')(units)
+            a.assert(Number.isFinite(accuracy) && accuracy > 0, `Field "${name}.segments.${index}.accuracy" should be a positive finite number!`)
+            segments_accuracy[index] = accuracy
+          }
           break
         case 'arc':
         case 'line':
@@ -290,7 +296,7 @@ const path = (config, name, points, outlines, units) => {
             shape.models[segment_name] = s_curve
             break
           case 'bezier':
-            let bezier = new m.models.BezierCurve(...parsed_points)
+            let bezier = new m.models.BezierCurve(parsed_points, segments_accuracy[index])
             shape.models[segment_name] = bezier
             break
         }
