@@ -1,5 +1,4 @@
 const a = require('./assert')
-const prep = require('./prepare')
 
 const default_units = {
     U: 19.05,
@@ -16,14 +15,13 @@ const default_units = {
 }
 
 exports.parse = (config = {}) => {
-    const raw_units = prep.extend(
-        default_units,
-        a.sane(config.units || {}, 'units', 'object')(),
-        a.sane(config.variables || {}, 'variables', 'object')()
-    )
+    const raw_units = a.sane(config.units || {}, 'units', 'object')()
+    const raw_variables = a.sane(config.variables || {}, 'variables', 'object')()
+    const merged = {...default_units, ...raw_units, ...raw_variables}
     const units = {}
-    for (const [key, val] of Object.entries(raw_units)) {
-        units[key] = a.mathnum(val)(units)
+    for (const [key, val] of Object.entries(merged)) {
+        const section = Object.prototype.hasOwnProperty.call(raw_variables, key) ? 'variables' : 'units'
+        units[key] = a.sane(val, `${section}.${key}`, 'number')(units)
     }
     return units
 }

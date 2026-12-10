@@ -446,6 +446,35 @@ describe('Interface', function() {
         pcb.should.contain('(net 5 "hasOwnProperty")')
     })
 
+    it('units validation', async function() {
+        const reject = (yml, field) => ergogen.process(`${yml}\npoints.zones.matrix:\n`).should.be.rejectedWith(
+            `Field "${field}" should be of type number!`
+        )
+        await Promise.all([
+            reject('units:\n  to_edge: 5\n  northeast: [to_edge, to_edge]', 'units.northeast'),
+            reject('units:\n  obj: {a: 1}', 'units.obj'),
+            reject('units:\n  bad: 1 +', 'units.bad'),
+            reject('units:\n  missing: nope', 'units.missing'),
+            reject('units:\n  single: [10]', 'units.single'),
+            reject('units:\n  empty_list: []', 'units.empty_list'),
+            reject('units:\n  blank: ""', 'units.blank'),
+            reject('units:\n  empty:', 'units.empty'),
+            reject('units:\n  flag: true', 'units.flag'),
+            reject('units:\n  matrix: "[10, 20]"', 'units.matrix'),
+            reject('variables:\n  to_edge: 5\n  northeast: [to_edge, to_edge]', 'variables.northeast'),
+            reject('variables:\n  single: [10]', 'variables.single')
+        ])
+        // $extends with $unset resolves in preprocessing before units are validated
+        const inherited = await ergogen.process({
+            shared: {units: {a: 10, b: [1, 2]}},
+            units: {$extends: 'shared.units', b: '$unset', c: 'a + 5'},
+            'points.zones.matrix': {}
+        }, {debug: true})
+        inherited.units.a.should.equal(10)
+        inherited.units.c.should.equal(15)
+        should.not.exist(inherited.units.b)
+    })
+
     it('svg', async function() {
         const result_svg = await ergogen.process(medium, {svg: true})
         result_svg.should.have.nested.property('outlines.export.svg')
