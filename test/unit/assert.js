@@ -90,7 +90,11 @@ describe('Assert', function() {
         a.type('1 + 2')().should.equal('number') // formulas are also numbers here!
         a.type('arst')({arst: 2}).should.equal('number') // and variables count, too!
         a.type([])().should.equal('array')
+        a.type([10])().should.equal('array')
         a.type({})().should.equal('object')
+        a.type({toString: () => '5'})().should.equal('object')
+        a.type('')().should.equal('string')
+        a.type('[10, 20]')().should.equal('string')
     })
 
     it('sane', function() {

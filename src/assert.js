@@ -52,10 +52,12 @@ const mathnum = exports.mathnum = raw => units => {
 const type = exports.type = val => units => {
     if (Array.isArray(val)) return 'array'
     if (val === null) return 'null'
-    try {
-        const num = mathnum(val)(units)
-        if (typeof num === 'number') return 'number'
-    } catch (err) {}
+    if (typeof val === 'string') {
+        try {
+            const num = mathnum(val)(units)
+            if (typeof num === 'number') return 'number'
+        } catch (err) {}
+    }
     return typeof val
 }
 
