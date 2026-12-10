@@ -350,6 +350,26 @@ const expand_shorthand = (config, name, units) => {
     }
 }
 
+const fillet_outline = (model, part_name, radius) => {
+    m.model.originate(model)
+    for (const chain of m.model.findChains(model)) {
+        // simplify each chain on its own so stacked shapes keep separate chains
+        const chain_model = {paths: {}}
+        for (const [link_index, link] of chain.links.entries()) {
+            chain_model.paths[`p_${link_index}`] = link.walkedPath.pathContext
+        }
+        m.model.simplify(chain_model)
+        for (const [link_index, link] of chain.links.entries()) {
+            if (!chain_model.paths[`p_${link_index}`]) {
+                delete link.walkedPath.modelContext.paths[link.walkedPath.pathId]
+            }
+        }
+    }
+    for (const [index, chain] of m.model.findChains(model).entries()) {
+        model.models[`fillet_${part_name}_${index}`] = m.chain.fillet(chain, radius)
+    }
+}
+
 exports.parse = (config, points, units) => {
 
     // output outlines will be collected here
@@ -434,9 +454,7 @@ exports.parse = (config, points, units) => {
             }
 
             if (fillet) {
-                for (const [index, chain] of m.model.findChains(outlines[outline_name]).entries()) {
-                    outlines[outline_name].models[`fillet_${part_name}_${index}`] = m.chain.fillet(chain, fillet)
-                }
+                fillet_outline(outlines[outline_name], part_name, fillet)
             }
         }
 
