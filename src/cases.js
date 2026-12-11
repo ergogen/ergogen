@@ -39,7 +39,7 @@ exports.parse = (config, outlines, units) => {
     for (let [case_name, case_config] of Object.entries(cases_config)) {
 
         // config sanitization
-        if (a.type(case_config)() == 'array') {
+        if (a.type(case_config) == 'array') {
             case_config = {...case_config}
         }
         const parts = a.sane(case_config, `cases.${case_name}`, 'object')()
@@ -49,7 +49,7 @@ exports.parse = (config, outlines, units) => {
         const outline_dependencies = []
         let first = true
         for (let [part_name, part] of Object.entries(parts)) {
-            if (a.type(part)() == 'string') {
+            if (a.type(part) == 'string') {
                 part = o.operation(part, {
                     outline: Object.keys(outlines),
                     case: Object.keys(cases)

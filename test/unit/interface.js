@@ -446,6 +446,42 @@ describe('Interface', function() {
         pcb.should.contain('(net 5 "hasOwnProperty")')
     })
 
+    it('strings as written', async function() {
+        // names that would evaluate as math still name outlines and cases
+        const named = await ergogen.process({
+            'points.zones.matrix': {},
+            'outlines.e': [{what: 'rectangle', where: true, size: 10}],
+            'outlines.copy': ['e'],
+            'cases.e': [{name: 'e', extrude: 1}],
+            'pcbs.main.outlines.edge': {outline: 'e', layer: '1'}
+        })
+        named.outlines.copy.dxf.should.equal(named.outlines.e.dxf)
+        named.cases.e.jscad.should.contain('let e__part_0 = e_extrude_1_outline_fn()')
+        named.pcbs.main.should.contain('(layer 1)')
+
+        // joint names win over units of the same name
+        const joints = joints => ergogen.process({
+            'units.round': 5,
+            'points.zones.matrix': {},
+            'outlines.box': [{what: 'rectangle', where: true, size: 10}],
+            'outlines.grown': [{what: 'outline', name: 'box', expand: 2, joints}]
+        })
+        const named_joints = (await joints('round')).outlines.grown.dxf
+        named_joints.should.equal((await joints(0)).outlines.grown.dxf)
+        named_joints.should.not.equal((await joints(1)).outlines.grown.dxf)
+
+        // footprint params written as math reach the footprint as they were written
+        ergogen.inject('footprint', 'as_written_test', {
+            params: {num: 0, flag: false},
+            body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag})`
+        })
+        const params = (await ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [{what: 'as_written_test', where: true, params: {num: '1+2', flag: '0'}}]
+        })).pcbs.main
+        params.should.contain('(num string 1+2) (flag string 0)')
+    })
+
     it('units validation', async function() {
         const reject = (yml, field) => ergogen.process(`${yml}\npoints.zones.matrix:\n`).should.be.rejectedWith(
             `Field "${field}" should be of type number!`

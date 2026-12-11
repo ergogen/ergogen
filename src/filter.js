@@ -33,9 +33,9 @@ const similar = (keys, reference, name, units) => {
     // support strings, arrays, or objects as key
     const external_tester = (point, key) => {
         const value = u.deep(point, key)
-        if (a.type(value)() == 'array') {
+        if (a.type(value) == 'array') {
             return value.some(subkey => internal_tester(subkey))
-        } else if (a.type(value)() == 'object') {
+        } else if (a.type(value) == 'object') {
             return Object.keys(value).some(subkey => internal_tester(subkey))
         } else {
             return internal_tester(value)
@@ -85,7 +85,7 @@ const simple = (exp, name, units) => {
 const complex = (config, name, units, aggregator=_or) => {
 
     // we branch by type
-    const type = a.type(config)(units)
+    const type = a.type(config)
     switch(type) {
 
         // boolean --> either all or nothing
@@ -107,8 +107,8 @@ const complex = (config, name, units, aggregator=_or) => {
 }
 
 const contains_object = (val) => {
-    if (a.type(val)() == 'object') return true
-    if (a.type(val)() == 'array') return val.some(el => contains_object(el))
+    if (a.type(val) == 'object') return true
+    if (a.type(val) == 'array') return val.some(el => contains_object(el))
     return false
 }
 

@@ -333,7 +333,7 @@ const whats = exports._whats = Object.assign(Object.create(null), {
 })
 
 const expand_shorthand = (config, name, units) => {
-    if (a.type(config.expand)(units) == 'string') {
+    if (a.type(config.expand) == 'string' && !a.is_num(config.expand)(units)) {
         const prefix = config.expand.slice(0, -1)
         const suffix = config.expand.slice(-1)
         const valid_suffixes = [')', '>', ']']
@@ -343,7 +343,7 @@ const expand_shorthand = (config, name, units) => {
         config.joints = config.joints || valid_suffixes.indexOf(suffix)
     }
     
-    if (a.type(config.joints)(units) == 'string') {
+    if (a.type(config.joints) == 'string') {
         if (config.joints == 'round') config.joints = 0
         if (config.joints == 'pointy') config.joints = 1
         if (config.joints == 'beveled') config.joints = 2
@@ -384,7 +384,7 @@ exports.parse = (config, points, units) => {
 
         // each export can consist of multiple parts
         // either sub-objects or arrays are fine...
-        if (a.type(parts)() == 'array') {
+        if (a.type(parts) == 'array') {
             parts = {...parts}
         }
         parts = a.sane(parts, `outlines.${outline_name}`, 'object')()
@@ -394,7 +394,7 @@ exports.parse = (config, points, units) => {
             const name = `outlines.${outline_name}.${part_name}`
 
             // string part-shortcuts are expanded first
-            if (a.type(part)() == 'string') {
+            if (a.type(part) == 'string') {
                 part = o.operation(part, {outline: Object.keys(outlines)})
             }
 
@@ -468,6 +468,6 @@ exports.parse = (config, points, units) => {
 }
 
 exports.inject_outline = (name, outline) => {
-    a.assert(typeof outline == 'function', `Outline "${name}" should be a function!`)
+    a.assert(a.type(outline) == 'function', `Outline "${name}" should be a function!`)
     whats[name] = outline
 }

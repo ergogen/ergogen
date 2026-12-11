@@ -68,6 +68,9 @@ describe('Filter', function() {
         // empty arrays should work, too (or by default is false, and by default is true)
         names(filter([], '', points)).should.deep.equal([])
         names(filter([[]], '', points)).should.deep.equal(Object.values(points).map(p => p.meta.name))
+        // names that would evaluate as math are still names
+        const u_point = new Point(0, 0, 0, {name: 'u'})
+        names(filter('u', '', {u: u_point}, {u: 19})).should.deep.equal(['u'])
         // invalid regexes should throw meaningful errors
         filter.bind(this, '/\\/', '', points).should.throw('Invalid regex')
         // anything other than string/array/object/undefined is also an error

@@ -517,6 +517,17 @@ describe('Prepare', function() {
             }
         })
 
+        // params can be named like math constants
+        p.parameterize({
+            decl: {
+                a: 'e',
+                $params: ['e'],
+                $args: [1]
+            }
+        }).decl.should.deep.equal({
+            a: '1'
+        })
+
         p.parameterize.bind(this, {
             decl: {
                 $args: [1]

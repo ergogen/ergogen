@@ -103,7 +103,6 @@ exports.stack = (a, b) => {
 }
 
 const semver = exports.semver = (str, name='') => {
-    // checked by js type, as a.type would evaluate a string like "4.3" as math
     if (typeof str != 'string') throw new Error(`Field "${name}" should be of type string!`)
     let main = str.split('-')[0]
     if (main.startsWith('v')) {
