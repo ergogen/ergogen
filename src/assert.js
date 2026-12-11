@@ -45,6 +45,13 @@ const solvers = {
 const math = mathjs.create(mathjs.all)
 math.import(solvers)
 
+// built-in constants (like e or pi), which units and variables must not redefine
+exports.math_constants = new Set(
+    Object.entries(math)
+        .filter(([, val]) => typeof val === 'number' || Boolean(val && val.isComplex))
+        .map(([key]) => key)
+)
+
 const mathnum = exports.mathnum = raw => units => {
     return math.evaluate(`${raw}`, units || {})
 }
