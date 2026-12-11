@@ -284,7 +284,7 @@ const namespace_of = (qname, namespaces, name) => {
 
 exports.extract = (text, name) => {
 
-    a.assert(typeof text == 'string', `SVG outline "${name}" should be text!`)
+    a.assert(a.type(text) == 'string', `SVG outline "${name}" should be text!`)
     if (text.startsWith('\uFEFF')) text = text.slice(1)
 
     const paths = []
@@ -386,7 +386,7 @@ exports.extract = (text, name) => {
 
 // imports a single path, and validates it before a union could hide its problems
 const import_svg_path = (raw, index, name, options) => {
-    a.assert(typeof raw == 'string', `Path ${index} for SVG outline "${name}" must be a string!`)
+    a.assert(a.type(raw) == 'string', `Path ${index} for SVG outline "${name}" must be a string!`)
     a.assert(raw.trim() !== '', `Path ${index} for SVG outline "${name}" cannot be empty!`)
     // malformed path data is rejected before makerjs could misread it, or hang on it
     const data = path_data(raw, `Path ${index} for SVG outline "${name}"`)
@@ -425,7 +425,7 @@ exports.outline = (paths_raw, offset=[0, 0]) => (config, name, points, outlines,
     const resist = a.sane(config.resist || false, `${name}.resist`, 'boolean')(units)
 
     let paths = paths_raw
-    if (typeof paths == 'string') paths = [paths]
+    if (a.type(paths) == 'string') paths = [paths]
     a.assert(Array.isArray(paths), `Field "paths" for SVG outline "${name}" must be a string or an array!`)
     a.assert(paths.length > 0, `SVG outline "${name}" must have at least one path!`)
 

@@ -41,7 +41,7 @@ const reserved = (obj, name, disallowed) => {
 // shallow check of a key-level declaration (and its immediate mirror override)
 const check_key_reserved_fields = (obj, name) => {
     reserved(obj, name, reserved_key)
-    if (a.type(obj.mirror)() == 'object') {
+    if (a.type(obj.mirror) == 'object') {
         // mirror overrides can't restructure the hierarchy, but can relabel the zone/col/row
         reserved(obj.mirror, `${name}.mirror`, reserved_structure)
     }
@@ -50,7 +50,7 @@ const check_key_reserved_fields = (obj, name) => {
 
 const check_row_reserved_fields = (rows, name) => {
     for (const [key, val] of Object.entries(rows)) {
-        if (a.type(val)() == 'object') check_key_reserved_fields(val, `${name}.${key}`)
+        if (a.type(val) == 'object') check_key_reserved_fields(val, `${name}.${key}`)
     }
 }
 
@@ -178,7 +178,7 @@ const render_zone = exports._render_zone = (zone_name, zone, anchor, global_key,
 
             // templating support
             for (const [k, v] of Object.entries(key)) {
-                if (a.type(v)(units) == 'string') {
+                if (a.type(v) == 'string') {
                     key[k] = u.template(v, key)
                 }
             }
@@ -240,7 +240,7 @@ const render_zone = exports._render_zone = (zone_name, zone, anchor, global_key,
 }
 
 const parse_axis = exports._parse_axis = (config, name, points, units) => {
-    if (!['number', 'undefined'].includes(a.type(config)(units))) {
+    if (config !== undefined && !a.is_num(config)(units)) {
         const mirror_obj = a.sane(config, name, 'object')()
         const distance = a.sane(mirror_obj.distance || 0, `${name}.distance`, 'number')(units)
         delete mirror_obj.distance

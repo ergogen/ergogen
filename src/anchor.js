@@ -71,11 +71,11 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
     // Anchor type handling
     //
 
-    if (a.type(raw)() == 'string') {
+    if (a.type(raw) == 'string') {
         raw = {ref: raw}
     }
 
-    else if (a.type(raw)() == 'array') {
+    else if (a.type(raw) == 'array') {
         // recursive call with incremental start mods, according to `affect`s
         let current = start.clone()
         let index = 1
@@ -98,7 +98,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
 
     if (raw.ref !== undefined) {
         // base case, resolve directly
-        if (a.type(raw.ref)() == 'string') {
+        if (a.type(raw.ref) == 'string') {
             const parsed_ref = mirror_ref(raw.ref, mirror)
             a.assert(points[parsed_ref], `Unknown point reference "${parsed_ref}" in anchor "${name}"!`)
             point = points[parsed_ref].clone()
@@ -130,7 +130,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
     const resist = a.sane(raw.resist || false, `${name}.resist`, 'boolean')()
     const rotator = (config, name, point) => {
         // simple case: number gets added to point rotation
-        if (a.type(config)(units) == 'number') {
+        if (a.is_num(config)(units)) {
             let angle = a.sane(config, name, 'number')(units)
             point.rotate(angle, false, resist)
         // recursive case: points turns "towards" target anchor
@@ -155,7 +155,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
         point = start.clone()
         point.meta = candidate.meta
         let affect = raw.affect
-        if (a.type(affect)() == 'string') affect = affect.split('')
+        if (a.type(affect) == 'string') affect = affect.split('')
         affect = a.strarr(affect, `${name}.affect`)
         let i = 0
         for (const aff of affect) {

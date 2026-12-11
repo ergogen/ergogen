@@ -62,7 +62,7 @@ exports.unpack = async (zip) => {
         const text = await ot.async('string')
         if (ot.name.endsWith('.js')) {
             const parsed = load_module(name, text)
-            a.assert(typeof parsed == 'function', `Outline "${name}" should export a function!`)
+            a.assert(a.type(parsed) == 'function', `Outline "${name}" should export a function!`)
             injections.push(['outline', name, parsed])
         } else {
             // the path data is extracted (and the svg validated) once, while loading the bundle
@@ -76,7 +76,7 @@ exports.unpack = async (zip) => {
 exports.interpret = (raw, logger) => {
     let config = raw
     let format = 'OBJ'
-    if (a.type(raw)() == 'string') {
+    if (a.type(raw) == 'string') {
         try {
             config = yaml.load(raw)
             format = 'YAML'
@@ -84,7 +84,7 @@ exports.interpret = (raw, logger) => {
             try {
                 config = new Function(raw)()
                 a.assert(
-                    a.type(config)() == 'object',
+                    a.type(config) == 'object',
                     'Input JS Code doesn\'t resolve into an object!'
                 )
                 format = 'JS'
@@ -104,7 +104,7 @@ exports.interpret = (raw, logger) => {
         // nope... nevermind
     }
 
-    if (a.type(config)() != 'object') {
+    if (a.type(config) != 'object') {
         throw new Error('Input doesn\'t resolve into an object!')
     }
 

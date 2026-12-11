@@ -38,7 +38,7 @@ for (const unit of glob.sync(handle_slash(path.join(__dirname, 'unit', '*.js')))
 // the --dump switch can output the new results, overriding the old reference
 
 const dump_structure = (obj, depth=-1, prefix='', breadcrumbs=[]) => {
-    if (a.type(obj)() != 'object') {
+    if (a.type(obj) != 'object') {
         console.log(prefix + breadcrumbs.join('_'))
         return
     }
@@ -56,7 +56,7 @@ const stages = ['points', 'outlines', 'cases', 'pcbs', 'footprints']
 const smoke_tests = new Set([])
 
 const resolve_output = (obj, stem) => {
-    if (a.type(obj)() != 'object') return undefined
+    if (a.type(obj) != 'object') return undefined
     if (Object.prototype.hasOwnProperty.call(obj, stem)) return obj[stem]
     for (const [key, val] of Object.entries(obj)) {
         if (stem.startsWith(`${key}_`)) {
@@ -118,13 +118,13 @@ const test = function(input_path) {
                     `Reference "${file_name}" does not match any output!`
                 )
                 if (dump) {
-                    if (a.type(output_part)() == 'string') {
+                    if (a.type(output_part) == 'string') {
                         fs.writeFileSync(expected_path, output_part)
                     } else {
                         fs.writeJSONSync(expected_path, output_part, {spaces: 4})
                     }
                 } else {
-                    if (a.type(output_part)() == 'string') {
+                    if (a.type(output_part) == 'string') {
                         const parse_out = output_part.replace(lineends, '\n')
                         const parse_exp = expected.replace(lineends, '\n')
                         parse_out.should.deep.equal(parse_exp)

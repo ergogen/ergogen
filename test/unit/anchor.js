@@ -35,6 +35,11 @@ describe('Anchor', function() {
             parse({ref: 'ten'}, 'name', points, undefined, true)(),
             [-10, 10, 90, {mirrored: true}]
         )
+        // names that would evaluate as math are still references
+        check(
+            parse({ref: 'e'}, 'name', {e: points.ten})(),
+            [10, 10, -90, {label: 'ten'}]
+        )
     })
 
     it('recursive', function() {
@@ -179,6 +184,11 @@ describe('Anchor', function() {
         check(
             parse({orient: 'ten', shift: [0, Math.SQRT2]}, 'name', points)(),
             [1, 1, -45, {}]
+        )
+        // a name that is both a point and a variable is still a number
+        check(
+            parse({orient: 'ten'}, 'name', points)({ten: 30}),
+            [0, 0, 30, {}]
         )
     })
 
