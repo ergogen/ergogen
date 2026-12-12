@@ -148,8 +148,9 @@ exports.parse = (config, name, points={}, units={}, asym='source') => {
             const matched = new Set(source.map(p => p.meta.name))
             result = result.concat(
                 source.filter(p => !p.meta.mirrored || !matched.has(anchor_lib.mirror(p.meta.name)))
-                .map(p => points[anchor_lib.mirror(p.meta.name)])
-                .filter(p => !!p)
+                .map(p => anchor_lib.mirror(p.meta.name))
+                .filter(mirror_name => u.has(points, mirror_name))
+                .map(mirror_name => points[mirror_name])
                 .filter(p => !pool.has(p.meta.name))
             )
         }

@@ -192,7 +192,7 @@ const outline = (config, name, points, outlines, units) => {
 
     // prepare params
     a.unexpected(config, `${name}`, ['name', 'origin'])
-    a.assert(outlines[config.name], `Field "${name}.name" does not name an existing outline!`)
+    a.assert(u.has(outlines, config.name), `Field "${name}.name" does not name an existing outline!`)
     const origin = anchor(config.origin || {}, `${name}.origin`, points)(units)
     
     // return shape function and its units

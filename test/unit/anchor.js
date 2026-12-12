@@ -48,6 +48,12 @@ describe('Anchor', function() {
         }
     })
 
+    it('rejects inherited aggregator methods', function() {
+        for (const method of ['toString', 'constructor', '__proto__']) {
+            parse({aggregate: {method, parts: ['o']}}, 'name', points).should.throw(`Unknown aggregator method "${method}"`)
+        }
+    })
+
     it('recursive', function() {
         // recursive references are supported (keeping metadata)
         check(

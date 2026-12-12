@@ -1,0 +1,8 @@
+points.zones.matrix:
+outlines:
+  square:
+    - what: rectangle
+      size: 5
+cases:
+  flat:
+    - name: toString

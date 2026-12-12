@@ -17,7 +17,7 @@ const _extend = exports._extend = (to, from) => {
     if (from_type == 'object') {
         const res = copy(to)
         for (const key of Object.keys(from)) {
-            res[key] = _extend(to[key], from[key])
+            res[key] = _extend(u.has(to, key) ? to[key] : undefined, from[key])
             if (res[key] === undefined) delete res[key]
         }
         return res
@@ -77,7 +77,7 @@ const lookup = (root, path) => {
     const breadcrumbs = []
     for (const level of path.split('.')) {
         // own properties of strings (like "length" or an index) are still readable
-        if (step === null || step === undefined || !Object.prototype.hasOwnProperty.call(step, level)) return {}
+        if (step === null || step === undefined || !u.has(step, level)) return {}
         breadcrumbs.push(Array.isArray(step) ? `[${level}]` : level)
         step = step[level]
     }
@@ -156,7 +156,7 @@ exports.inherit = config => {
         if (a.type(base) !== 'object') return _extend(base, local)
         const res = copy(base)
         for (const [key, val] of Object.entries(local)) {
-            res[key] = overlay(res[key], val, [...breadcrumbs, key])
+            res[key] = overlay(u.has(res, key) ? res[key] : undefined, val, [...breadcrumbs, key])
             if (res[key] === undefined) delete res[key]
         }
         return res

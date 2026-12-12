@@ -1,0 +1,12 @@
+points.zones.matrix:
+pcbs.main.footprints:
+  string:
+    what: pad
+    params:
+      designator: toString
+      net: P
+  proto:
+    what: pad
+    params:
+      designator: __proto__
+      net: P

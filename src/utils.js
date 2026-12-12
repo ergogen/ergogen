@@ -1,6 +1,9 @@
 const m = require('makerjs')
 
 
+// own properties only, so that names every object inherits (like "toString") are not found
+const has = exports.has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
+
 exports.deepcopy = value => {
     if (value === undefined) return undefined
     return JSON.parse(JSON.stringify(value))
@@ -8,13 +11,14 @@ exports.deepcopy = value => {
 
 const deep = exports.deep = (obj, key, val) => {
     const levels = key.split('.')
+    // reading creates nothing, and still reaches inherited fields like the "p" getter of a point
+    if (val === undefined) return levels.reduce((step, level) => step ? step[level] : undefined, obj)
     const last = levels.pop()
     let step = obj
     for (const level of levels) {
-        step[level] = step[level] || {}
+        if (!has(step, level) || !step[level]) step[level] = {}
         step = step[level]
     }
-    if (val === undefined) return step[last]
     step[last] = val
     return obj
 }
