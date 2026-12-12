@@ -45,22 +45,39 @@ const solvers = {
 const math = mathjs.create(mathjs.all)
 math.import(solvers)
 
+// built-in constants (like e or pi), which units and variables must not redefine
+exports.math_constants = new Set(
+    Object.entries(math)
+        .filter(([, val]) => typeof val === 'number' || Boolean(val && val.isComplex))
+        .map(([key]) => key)
+)
+
 const mathnum = exports.mathnum = raw => units => {
     return math.evaluate(`${raw}`, units || {})
 }
 
-const type = exports.type = val => units => {
+// the type as written, so a string stays a string even if it would evaluate as math
+const type = exports.type = val => {
     if (Array.isArray(val)) return 'array'
     if (val === null) return 'null'
-    try {
-        const num = mathnum(val)(units)
-        if (typeof num === 'number') return 'number'
-    } catch (err) {}
     return typeof val
 }
 
+// numbers can also be written as math, so only fields expecting a number try to evaluate strings
+const is_num = exports.is_num = val => units => {
+    if (type(val) == 'number') return true
+    if (type(val) != 'string') return false
+    try {
+        return type(mathnum(val)(units)) == 'number'
+    } catch (err) {
+        return false
+    }
+}
+
+const is_type = (val, _type, units) => _type == 'number' ? is_num(val)(units) : type(val) == _type
+
 const sane = exports.sane = (val, name, _type) => units => {
-    assert(type(val)(units) == _type, `Field "${name}" should be of type ${_type}!`)
+    assert(is_type(val, _type, units), `Field "${name}" should be of type ${_type}!`)
     if (_type == 'number') return mathnum(val)(units)
     return val
 }
@@ -78,10 +95,10 @@ const _in = exports.in = (raw, name, arr) => {
 }
 
 const arr = exports.arr = (raw, name, length, _type, _default) => units => {
-    assert(type(raw)(units) == 'array', `Field "${name}" should be an array!`)
+    assert(type(raw) == 'array', `Field "${name}" should be an array!`)
     assert(length == 0 || raw.length == length, `Field "${name}" should be an array of length ${length}!`)
     raw = raw.map(val => val === undefined ? _default : val)
-    raw.map(val => assert(type(val)(units) == _type, `Field "${name}" should contain ${_type}s!`))
+    raw.map(val => assert(is_type(val, _type, units), `Field "${name}" should contain ${_type}s!`))
     if (_type == 'number') {
         raw = raw.map(val => mathnum(val)(units))
     }

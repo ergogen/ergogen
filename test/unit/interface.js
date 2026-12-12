@@ -1,7 +1,6 @@
 const m = require('makerjs')
 const yaml = require('js-yaml')
 const ergogen = require('../../src/ergogen')
-const version = require('../../package.json').version
 const {fixture} = require('../helpers/fixture')
 
 // fixtures
@@ -379,12 +378,154 @@ describe('Interface', function() {
     })
 
     it('engine', async function() {
+        // pinned by test/helpers/version.js
+        ergogen.version.should.equal('1.2.3')
+        const engine = val => ergogen.process({'meta.engine': val})
+        // no "points clause" means we're over the engine check, so it "succeeded"
+        const accepted = val => engine(val).should.be.rejectedWith('points clause')
+        const rejected = val => engine(val).should.be.rejectedWith('satisfy')
+        const mistyped = val => engine(val).should.be.rejectedWith('Field "config.meta.engine" should be of type string!')
         return Promise.all([
-            ergogen.process({'meta.engine': 'invalid'}).should.be.rejectedWith('Invalid'),
-            ergogen.process({'meta.engine': '0.1.2'}).should.be.rejectedWith('satisfy'),
-            // no "points clause" means we're over the engine check, so it "succeeded"
-            ergogen.process({'meta.engine': `${version}`}).should.be.rejectedWith('points clause')
+            engine('invalid').should.be.rejectedWith('Invalid'),
+            // same version, or an older minor or patch
+            accepted('1.2.3'),
+            accepted('v1.2.3-develop'),
+            accepted('1.2.0'),
+            accepted('1.1.9'),
+            accepted('1'),
+            accepted('1.2'),
+            // unquoted yaml values that aren't strings
+            mistyped(1.2),
+            mistyped(1),
+            mistyped(true),
+            mistyped([1, 2]),
+            mistyped({major: 1}),
+            mistyped(0),
+            mistyped(false),
+            mistyped(NaN),
+            // unset values skip the check
+            accepted(null),
+            accepted(''),
+            // newer minor or patch
+            rejected('1.2.4'),
+            rejected('1.3.0'),
+            // different major
+            rejected('0.1.2'),
+            rejected('2.0.0')
         ])
+    })
+
+    it('pcb nets', async function() {
+        const net = params => ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [{what: 'diode', where: true, params}]
+        })
+        const mistyped = val => net({from: val, to: 'row'})
+            .should.be.rejectedWith('Field "pcbs.main.footprints.0.params.from" should be of type string!')
+        await Promise.all([
+            mistyped(1),
+            mistyped(true),
+            mistyped([1]),
+            mistyped({}),
+            mistyped(null),
+            net({to: 'row'}).should.be.rejectedWith('Field "pcbs.main.footprints.0.params.from" should be of type string!')
+        ])
+        // math constants and Object.prototype names also register as ordinary nets
+        const pcb = (await ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [
+                {what: 'diode', where: true, params: {from: 'e', to: 'pi'}},
+                {what: 'diode', where: true, params: {from: 'toString', to: 'constructor'}},
+                {what: 'diode', where: true, params: {from: 'hasOwnProperty', to: 'e'}}
+            ]
+        })).pcbs.main
+        pcb.should.contain('(net 1 "e")')
+        pcb.should.contain('(net 2 "pi")')
+        pcb.should.contain('(net 3 "toString")')
+        pcb.should.contain('(net 4 "constructor")')
+        pcb.should.contain('(net 5 "hasOwnProperty")')
+    })
+
+    it('pcb params with inherited names', async function() {
+        // a custom footprint can name its params like Object.prototype members
+        ergogen.inject('footprint', 'inherited_params_test', {
+            params: {toString: 'text', valueOf: 3, constructor: {type: 'net', value: 'GND'}},
+            body: p => `(toString ${p.toString}) (valueOf ${p.valueOf}) (constructor ${p.constructor.name})`
+        })
+        const pcb = async params => (await ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [{what: 'inherited_params_test', where: true, params}]
+        })).pcbs.main
+        // omitted params get their defaults
+        ;(await pcb()).should.contain('(toString text) (valueOf 3) (constructor GND)')
+        // given params get the config values
+        ;(await pcb({toString: 'given', valueOf: 5, constructor: 'VCC'}))
+            .should.contain('(toString given) (valueOf 5) (constructor VCC)')
+    })
+
+    it('strings as written', async function() {
+        // names that would evaluate as math still name outlines and cases
+        const named = await ergogen.process({
+            'points.zones.matrix': {},
+            'outlines.e': [{what: 'rectangle', where: true, size: 10}],
+            'outlines.copy': ['e'],
+            'cases.e': [{name: 'e', extrude: 1}],
+            'pcbs.main.outlines.edge': {outline: 'e', layer: '1'}
+        })
+        named.outlines.copy.dxf.should.equal(named.outlines.e.dxf)
+        named.cases.e.jscad.should.contain('let e__part_0 = e_extrude_1_outline_fn()')
+        named.pcbs.main.should.contain('(layer 1)')
+
+        // joint names win over units of the same name
+        const joints = joints => ergogen.process({
+            'units.round': 5,
+            'points.zones.matrix': {},
+            'outlines.box': [{what: 'rectangle', where: true, size: 10}],
+            'outlines.grown': [{what: 'outline', name: 'box', expand: 2, joints}]
+        })
+        const named_joints = (await joints('round')).outlines.grown.dxf
+        named_joints.should.equal((await joints(0)).outlines.grown.dxf)
+        named_joints.should.not.equal((await joints(1)).outlines.grown.dxf)
+
+        // footprint params written as math reach the footprint as they were written
+        ergogen.inject('footprint', 'as_written_test', {
+            params: {num: 0, flag: false},
+            body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag})`
+        })
+        const params = (await ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [{what: 'as_written_test', where: true, params: {num: '1+2', flag: '0'}}]
+        })).pcbs.main
+        params.should.contain('(num string 1+2) (flag string 0)')
+    })
+
+    it('units validation', async function() {
+        const reject = (yml, field) => ergogen.process(`${yml}\npoints.zones.matrix:\n`).should.be.rejectedWith(
+            `Field "${field}" should be of type number!`
+        )
+        await Promise.all([
+            reject('units:\n  to_edge: 5\n  northeast: [to_edge, to_edge]', 'units.northeast'),
+            reject('units:\n  obj: {a: 1}', 'units.obj'),
+            reject('units:\n  bad: 1 +', 'units.bad'),
+            reject('units:\n  missing: nope', 'units.missing'),
+            reject('units:\n  single: [10]', 'units.single'),
+            reject('units:\n  empty_list: []', 'units.empty_list'),
+            reject('units:\n  blank: ""', 'units.blank'),
+            reject('units:\n  empty:', 'units.empty'),
+            reject('units:\n  flag: true', 'units.flag'),
+            reject('units:\n  matrix: "[10, 20]"', 'units.matrix'),
+            reject('variables:\n  to_edge: 5\n  northeast: [to_edge, to_edge]', 'variables.northeast'),
+            reject('variables:\n  single: [10]', 'variables.single')
+        ])
+        // $extends with $unset resolves in preprocessing before units are validated
+        const inherited = await ergogen.process({
+            shared: {units: {a: 10, b: [1, 2]}},
+            units: {$extends: 'shared.units', b: '$unset', c: 'a + 5'},
+            'points.zones.matrix': {}
+        }, {debug: true})
+        inherited.units.a.should.equal(10)
+        inherited.units.c.should.equal(15)
+        should.not.exist(inherited.units.b)
     })
 
     it('svg', async function() {

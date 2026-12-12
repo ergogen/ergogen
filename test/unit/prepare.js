@@ -20,6 +20,8 @@ describe('Prepare', function() {
         p.extend('something', 28).should.equal(28)
         p.extend(27, 28).should.equal(28)
         p.extend({a: 1, c: 1, d: 1}, {b: 2, c: 2, d: '$unset'}).should.deep.equal({a: 1, b: 2, c: 2})
+        // a null field named like an inherited one (like "toString") has nothing to keep
+        p.extend({a: 1}, {toString: null, constructor: null}).should.deep.equal({a: 1})
         p.extend([3, 2, 1], [null, 4, 5]).should.deep.equal([3, 4, 5])
         // $unset array slots stay undefined across subsequent array merges
         p.extend([1, 2], [null, '$unset'], [9]).should.deep.equal([9, undefined])
@@ -245,6 +247,12 @@ describe('Prepare', function() {
         })
         special_key_inh.a.should.deep.equal({x: 1})
         special_key_inh.b.should.deep.equal({y: 2})
+
+        // null local fields named like inherited ones (like "toString") have nothing to keep either
+        p.inherit({
+            A: {a: 1},
+            B: {$extends: 'A', toString: null, constructor: null}
+        }).B.should.deep.equal({a: 1})
     })
 
     it('nested inherit', function() {
@@ -479,6 +487,18 @@ describe('Prepare', function() {
             }
         }).should.deep.equal({})
 
+        // a falsy $skip keeps the declaration, but not the key itself
+        p.parameterize({
+            kept: {
+                a: 1,
+                $skip: false
+            }
+        }).should.deep.equal({
+            kept: {
+                a: 1
+            }
+        })
+
         p.parameterize({
             decl: {
                 a: 'PAR',
@@ -503,6 +523,17 @@ describe('Prepare', function() {
             sub: {
                 nested_use: '14 * 2',
             }
+        })
+
+        // params can be named like math constants
+        p.parameterize({
+            decl: {
+                a: 'e',
+                $params: ['e'],
+                $args: [1]
+            }
+        }).decl.should.deep.equal({
+            a: '1'
         })
 
         p.parameterize.bind(this, {

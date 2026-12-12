@@ -3,7 +3,7 @@
 (kicad_pcb
   (version 20240108)
   (generator "ergogen")
-  (generator_version "4.3.0")
+  (generator_version "1.2.3")
   (general
     (thickness 1.6)
     (legacy_teardrops no)
@@ -120,9 +120,9 @@
         
   (gr_line (start -12 25) (end 12 25) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
 (gr_line (start 12.5 24.5) (end 12.5 21.6506351) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_line (start 12.5 -21.650635100000002) (end 12.5 -24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_line (start 12.5 -21.6506351) (end 12.5 -24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
 (gr_line (start -12 -25) (end 12 -25) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_line (start -12.5 -24.5) (end -12.5 -21.650635100000002) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_line (start -12.5 -24.5) (end -12.5 -21.6506351) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
 (gr_line (start -12.5 21.6506351) (end -12.5 24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
 (gr_arc (start 12 25) (mid 12.3535534 24.8535534) (end 12.5 24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
 (gr_arc (start 12.5 -24.5) (mid 12.3535534 -24.8535534) (end 12 -25) (layer Edge.Cuts) (stroke (width 0.15) (type default)))

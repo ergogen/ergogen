@@ -35,7 +35,7 @@ const process = async (raw, options={}, logger=()=>{}) => {
         results.canonical = u.deepcopy(config)
     }
 
-    if (config.meta && config.meta.engine) {
+    if (config.meta && ![undefined, null, ''].includes(config.meta.engine)) {
         logger('Checking compatibility...')
         const engine = u.semver(config.meta.engine, 'config.meta.engine')
         if (!u.satisfies(version, engine)) {

@@ -41,6 +41,8 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
     a.unexpected(config, name, ['what', 'params'])
     const what = a.in(config.what, `${name}.what`, Object.keys(footprint_types))
     const fp = footprint_types[what]
+    const fp_params = fp.params === undefined ? {} : fp.params
+    a.assert(a.type(fp_params) == 'object', `Footprint "${what}" params should be an object!`)
     const original_params = config.params || {}
 
     // param sanitization
@@ -52,15 +54,15 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         const mirror_overrides = a.sane(original_params.mirror, `${name}.params.mirror`, 'object')()
         params = prep.extend(params, mirror_overrides)
     }
-    a.unexpected(params, `${name}.params`, Object.keys(fp.params))
+    a.unexpected(params, `${name}.params`, Object.keys(fp_params))
 
     // parsing parameters
     const parsed_params = {}
-    for (const [param_name, param_def] of Object.entries(fp.params)) {
+    for (const [param_name, param_def] of Object.entries(fp_params)) {
 
         // expand param definition shorthand
         let parsed_def = param_def
-        let def_type = a.type(param_def)(units)
+        const def_type = a.is_num(param_def)(units) ? 'number' : a.type(param_def)
         if (def_type == 'string') {
             parsed_def = {type: 'string', value: param_def}
         } else if (def_type == 'number') {
@@ -84,7 +86,7 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         }
 
         // combine default value with potential user override
-        let value = params[param_name] !== undefined ? params[param_name] : parsed_def.value
+        let value = u.has(params, param_name) ? params[param_name] : parsed_def.value
         const type = parsed_def.type
 
         // templating support, with conversion back to raw datatypes
@@ -98,7 +100,8 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
             anchor: v => yaml.load(v)
         }
         a.in(type, `${name}.params.${param_name}.type`, Object.keys(converters))
-        if (a.type(value)() == 'string') {
+        // strings written as math (with no units) are kept as they are
+        if (a.type(value) == 'string' && !a.is_num(value)()) {
             value = u.template(value, point.meta)
             value = converters[type](value)
         }
@@ -107,9 +110,9 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         if (['string', 'number', 'boolean', 'array', 'object'].includes(type)) {
             parsed_params[param_name] = value
         } else if (type == 'net') {
-            const net = a.sane(value, `${name}.params.${param_name}`, 'string')(units)
-            const index = net_indexer(net)
-            parsed_params[param_name] = net_obj(net, index)
+            a.assert(a.type(value) == 'string', `Field "${name}.params.${param_name}" should be of type string!`)
+            const index = net_indexer(value)
+            parsed_params[param_name] = net_obj(value, index)
         } else { // anchor
             let parsed_anchor = anchor(value, `${name}.params.${param_name}`, points, point)(units)
             parsed_anchor.y = -parsed_anchor.y // kicad mirror, as per usual
@@ -170,7 +173,7 @@ exports.parse = (config, points, outlines, units) => {
         const template = template_types[a.in(pcb_config.template || 'kicad5', `pcbs.${pcb_name}.template`, Object.keys(template_types))]
 
         // outline conversion
-        if (a.type(pcb_config.outlines)() == 'array') {
+        if (a.type(pcb_config.outlines) == 'array') {
             pcb_config.outlines = {...pcb_config.outlines}
         }
         const config_outlines = a.sane(pcb_config.outlines || {}, `pcbs.${pcb_name}.outlines`, 'object')()
@@ -182,27 +185,26 @@ exports.parse = (config, points, outlines, units) => {
         }
 
         // making a global net index registry
-        const nets = {"": 0}
+        const nets = new Map([['', 0]])
         const net_indexer = net => {
-            if (nets[net] !== undefined) return nets[net]
-            const index = Object.keys(nets).length
-            return nets[net] = index
+            if (nets.has(net)) return nets.get(net)
+            const index = nets.size
+            nets.set(net, index)
+            return index
         }
         // and a component indexer
-        const component_registry = {}
+        const component_registry = new Map()
         const component_indexer = _class => {
-            if (!component_registry[_class]) {
-                component_registry[_class] = 0
-            }
-            component_registry[_class]++
-            return `${_class}${component_registry[_class]}`
+            const index = (component_registry.get(_class) || 0) + 1
+            component_registry.set(_class, index)
+            return `${_class}${index}`
         }
 
         const footprints = []
         const footprint_factory = footprint(points, net_indexer, component_indexer, units, {references})
 
         // generate footprints
-        if (a.type(pcb_config.footprints)() == 'array') {
+        if (a.type(pcb_config.footprints) == 'array') {
             pcb_config.footprints = {...pcb_config.footprints}
         }
         const footprints_config = a.sane(pcb_config.footprints || {}, `pcbs.${pcb_name}.footprints`, 'object')()
@@ -224,7 +226,7 @@ exports.parse = (config, points, outlines, units) => {
 
         // finalizing nets
         const nets_arr = []
-        for (const [net, index] of Object.entries(nets)) {
+        for (const [net, index] of nets) {
             nets_arr.push(net_obj(net, index))
         }
 

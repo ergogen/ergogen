@@ -67,7 +67,7 @@ describe('Assert', function() {
         // units shadow the solvers, just like any other function
         a.mathnum('triangle_sss')({triangle_sss: 2}).should.equal(2)
         // a bare solver name is not a number
-        a.type('triangle_sss')().should.equal('string')
+        a.is_num('triangle_sss')().should.be.false
         // the solvers don't leak into the global mathjs instance
         mathjs.evaluate.bind(this, 'triangle_sss(3, 4, 5)').should.throw('Undefined function triangle_sss')
         // field validation keeps its generic error
@@ -81,22 +81,52 @@ describe('Assert', function() {
 
     it('type', function() {
         // a more complete `typeof` operator
-        a.type(undefined)().should.equal('undefined')
-        a.type(null)().should.equal('null')
-        a.type(false)().should.equal('boolean')
-        a.type(0)().should.equal('number')
-        a.type(3.14)().should.equal('number')
-        a.type('arst')().should.equal('string')
-        a.type('1 + 2')().should.equal('number') // formulas are also numbers here!
-        a.type('arst')({arst: 2}).should.equal('number') // and variables count, too!
-        a.type([])().should.equal('array')
-        a.type({})().should.equal('object')
+        a.type(undefined).should.equal('undefined')
+        a.type(null).should.equal('null')
+        a.type(false).should.equal('boolean')
+        a.type(0).should.equal('number')
+        a.type(3.14).should.equal('number')
+        a.type('arst').should.equal('string')
+        a.type([]).should.equal('array')
+        a.type([10]).should.equal('array')
+        a.type({}).should.equal('object')
+        a.type({toString: () => '5'}).should.equal('object')
+        a.type('').should.equal('string')
+        // strings stay strings, even if they would evaluate as math
+        a.type('1 + 2').should.equal('string')
+        a.type('e').should.equal('string')
+        a.type('[10, 20]').should.equal('string')
+    })
+
+    it('is_num', function() {
+        a.is_num(0)().should.be.true
+        a.is_num(3.14)().should.be.true
+        // formulas are also numbers here!
+        a.is_num('1 + 2')().should.be.true
+        a.is_num('pi / 2')().should.be.true
+        // and variables count, too!
+        a.is_num('arst')().should.be.false
+        a.is_num('arst')({arst: 2}).should.be.true
+        // math that does not result in a number
+        a.is_num('[10, 20]')().should.be.false
+        a.is_num('true')().should.be.false
+        // other types never count
+        a.is_num(undefined)().should.be.false
+        a.is_num(null)().should.be.false
+        a.is_num(true)().should.be.false
+        a.is_num([1])().should.be.false
+        a.is_num({})().should.be.false
     })
 
     it('sane', function() {
         a.sane('arst', 'name', 'string')().should.equal('arst')
         a.sane('arst', 'name', 'number').should.throw('name')
         a.sane('arst', 'name', 'number')({arst: 2}).should.equal(2)
+        // strings that would evaluate as math are still strings
+        a.sane('e', 'name', 'string')().should.equal('e')
+        a.sane('1', 'name', 'string')({}).should.equal('1')
+        a.sane('arst', 'name', 'string')({arst: 2}).should.equal('arst')
+        a.sane(1, 'name', 'string').should.throw('name')
     })
 
     it('unexpected', function() {
@@ -123,6 +153,10 @@ describe('Assert', function() {
         a.arr([undefined, 'val'], 'name', 2, 'string', 'def')().should.deep.equal(['def', 'val'])
         // mathnums are supported
         a.arr(['1 + 2'], 'name', 0, 'number', '')().should.deep.equal([3])
+        a.arr(['arst'], 'name', 0, 'number', '').should.throw('numbers')
+        // while strings stay strings
+        a.strarr(['1', 'e', 'pi'], 'name').should.deep.equal(['1', 'e', 'pi'])
+        a.strarr.bind(this, [1], 'name').should.throw('strings')
 
         // arr derivatives
         a.strarr(['val'], 'name').should.deep.equal(a.arr(['val'], 'name', 0, 'string', '')())

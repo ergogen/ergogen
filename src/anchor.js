@@ -1,3 +1,4 @@
+const u = require('./utils')
 const a = require('./assert')
 const Point = require('./point')
 const m = require('makerjs')
@@ -71,11 +72,11 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
     // Anchor type handling
     //
 
-    if (a.type(raw)() == 'string') {
+    if (a.type(raw) == 'string') {
         raw = {ref: raw}
     }
 
-    else if (a.type(raw)() == 'array') {
+    else if (a.type(raw) == 'array') {
         // recursive call with incremental start mods, according to `affect`s
         let current = start.clone()
         let index = 1
@@ -98,9 +99,9 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
 
     if (raw.ref !== undefined) {
         // base case, resolve directly
-        if (a.type(raw.ref)() == 'string') {
+        if (a.type(raw.ref) == 'string') {
             const parsed_ref = mirror_ref(raw.ref, mirror)
-            a.assert(points[parsed_ref], `Unknown point reference "${parsed_ref}" in anchor "${name}"!`)
+            a.assert(u.has(points, parsed_ref), `Unknown point reference "${parsed_ref}" in anchor "${name}"!`)
             point = points[parsed_ref].clone()
         // recursive case
         } else {
@@ -111,7 +112,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
     if (raw.aggregate !== undefined) {
         raw.aggregate = a.sane(raw.aggregate, `${name}.aggregate`, 'object')()
         raw.aggregate.method = a.sane(raw.aggregate.method || 'average', `${name}.aggregate.method`, 'string')()
-        a.assert(aggregators[raw.aggregate.method], `Unknown aggregator method "${raw.aggregate.method}" in anchor "${name}"!`)
+        a.assert(u.has(aggregators, raw.aggregate.method), `Unknown aggregator method "${raw.aggregate.method}" in anchor "${name}"!`)
         raw.aggregate.parts = a.sane(raw.aggregate.parts || [], `${name}.aggregate.parts`, 'array')()
 
         const parts = []
@@ -129,8 +130,11 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
 
     const resist = a.sane(raw.resist || false, `${name}.resist`, 'boolean')()
     const rotator = (config, name, point) => {
-        // simple case: number gets added to point rotation
-        if (a.type(config)(units) == 'number') {
+        // a point name takes precedence over an angle, even if its mirror is missing
+        const is_point = a.type(config) == 'string' && (
+            u.has(points, config) || (mirror && u.has(points, mirror_ref(config)))
+        )
+        if (!is_point && a.is_num(config)(units)) {
             let angle = a.sane(config, name, 'number')(units)
             point.rotate(angle, false, resist)
         // recursive case: points turns "towards" target anchor
@@ -155,7 +159,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
         point = start.clone()
         point.meta = candidate.meta
         let affect = raw.affect
-        if (a.type(affect)() == 'string') affect = affect.split('')
+        if (a.type(affect) == 'string') affect = affect.split('')
         affect = a.strarr(affect, `${name}.affect`)
         let i = 0
         for (const aff of affect) {

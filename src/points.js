@@ -41,7 +41,7 @@ const reserved = (obj, name, disallowed) => {
 // shallow check of a key-level declaration (and its immediate mirror override)
 const check_key_reserved_fields = (obj, name) => {
     reserved(obj, name, reserved_key)
-    if (a.type(obj.mirror)() == 'object') {
+    if (a.type(obj.mirror) == 'object') {
         // mirror overrides can't restructure the hierarchy, but can relabel the zone/col/row
         reserved(obj.mirror, `${name}.mirror`, reserved_structure)
     }
@@ -50,7 +50,7 @@ const check_key_reserved_fields = (obj, name) => {
 
 const check_row_reserved_fields = (rows, name) => {
     for (const [key, val] of Object.entries(rows)) {
-        if (a.type(val)() == 'object') check_key_reserved_fields(val, `${name}.${key}`)
+        if (a.type(val) == 'object') check_key_reserved_fields(val, `${name}.${key}`)
     }
 }
 
@@ -153,8 +153,8 @@ const render_zone = exports._render_zone = (zone_name, zone, anchor, global_key,
                 global_key,
                 zone_wide_key,
                 col.key,
-                zone_wide_rows[row] || {},
-                col.rows[row] || {}
+                u.has(zone_wide_rows, row) ? zone_wide_rows[row] : {},
+                u.has(col.rows, row) ? col.rows[row] : {}
             )
 
             key.zone = zone
@@ -178,7 +178,7 @@ const render_zone = exports._render_zone = (zone_name, zone, anchor, global_key,
 
             // templating support
             for (const [k, v] of Object.entries(key)) {
-                if (a.type(v)(units) == 'string') {
+                if (a.type(v) == 'string') {
                     key[k] = u.template(v, key)
                 }
             }
@@ -240,7 +240,7 @@ const render_zone = exports._render_zone = (zone_name, zone, anchor, global_key,
 }
 
 const parse_axis = exports._parse_axis = (config, name, points, units) => {
-    if (!['number', 'undefined'].includes(a.type(config)(units))) {
+    if (config !== undefined && !a.is_num(config)(units)) {
         const mirror_obj = a.sane(config, name, 'object')()
         const distance = a.sane(mirror_obj.distance || 0, `${name}.distance`, 'number')(units)
         delete mirror_obj.distance
@@ -293,9 +293,9 @@ const perform_autobind = exports._perform_autobind = (points, units) => {
         const zone = mirrorzone(p)
         const col = p.meta.col.name
 
-        if (!bounds[zone]) bounds[zone] = {}
-        if (!bounds[zone][col]) bounds[zone][col] = {min: Infinity, max: -Infinity}
-        if (!col_lists[zone]) col_lists[zone] = Object.keys(p.meta.zone.columns)
+        if (!u.has(bounds, zone)) bounds[zone] = {}
+        if (!u.has(bounds[zone], col)) bounds[zone][col] = {min: Infinity, max: -Infinity}
+        if (!u.has(col_lists, zone)) col_lists[zone] = Object.keys(p.meta.zone.columns)
 
         bounds[zone][col].min = Math.min(bounds[zone][col].min, p.y)
         bounds[zone][col].max = Math.max(bounds[zone][col].max, p.y)

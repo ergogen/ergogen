@@ -1,4 +1,5 @@
 const m = require('makerjs')
+const u = require('./utils')
 const a = require('./assert')
 const o = require('./operation')
 
@@ -39,7 +40,7 @@ exports.parse = (config, outlines, units) => {
     for (let [case_name, case_config] of Object.entries(cases_config)) {
 
         // config sanitization
-        if (a.type(case_config)() == 'array') {
+        if (a.type(case_config) == 'array') {
             case_config = {...case_config}
         }
         const parts = a.sane(case_config, `cases.${case_name}`, 'object')()
@@ -49,7 +50,7 @@ exports.parse = (config, outlines, units) => {
         const outline_dependencies = []
         let first = true
         for (let [part_name, part] of Object.entries(parts)) {
-            if (a.type(part)() == 'string') {
+            if (a.type(part) == 'string') {
                 part = o.operation(part, {
                     outline: Object.keys(outlines),
                     case: Object.keys(cases)
@@ -66,9 +67,10 @@ exports.parse = (config, outlines, units) => {
 
             let base
             if (what == 'outline') {
-                const extrude = a.sane(part.extrude || 1, `${part_qname}.extrude`, 'number')(units)
+                const extrude = a.sane(part.extrude === undefined ? 1 : part.extrude, `${part_qname}.extrude`, 'number')(units)
+                a.assert(extrude !== 0, `Field "${part_qname}.extrude" should not be 0!`)
+                a.assert(u.has(outlines, name), `Field "${part_qname}.name" does not name a valid outline!`)
                 const outline = outlines[name]
-                a.assert(outline, `Field "${part_qname}.name" does not name a valid outline!`)
                 // This is a hack to separate multiple calls to the same outline with different extrude values
                 // I know it needlessly duplicates a lot of code, but it's the quickest fix in the short term
                 // And on the long run, we'll probably be moving to CADQuery anyway...

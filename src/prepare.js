@@ -4,20 +4,20 @@ const a = require('./assert')
 // like u.deepcopy, but keeps undefined array slots left by $unset
 const copy = val => {
     if (Array.isArray(val)) return Array.from(val, copy)
-    if (val && typeof val === 'object') return Object.fromEntries(Object.entries(val).map(([k, v]) => [k, copy(v)]))
+    if (a.type(val) == 'object') return Object.fromEntries(Object.entries(val).map(([k, v]) => [k, copy(v)]))
     return val
 }
 
 const _extend = exports._extend = (to, from) => {
-    const to_type = a.type(to)()
-    const from_type = a.type(from)()
+    const to_type = a.type(to)
+    const from_type = a.type(from)
     if (from === undefined || from === null) return to
     if (from === '$unset') return undefined
     if (to_type != from_type) return from
     if (from_type == 'object') {
         const res = copy(to)
         for (const key of Object.keys(from)) {
-            res[key] = _extend(to[key], from[key])
+            res[key] = _extend(u.has(to, key) ? to[key] : undefined, from[key])
             if (res[key] === undefined) delete res[key]
         }
         return res
@@ -40,7 +40,7 @@ const extend = exports.extend = (...args) => {
 }
 
 const traverse = exports.traverse = (config, root, breadcrumbs, op) => {
-    if (a.type(config)() == 'object') {
+    if (a.type(config) == 'object') {
         const result = {}
         for (const [key, val] of Object.entries(config)) {
             breadcrumbs.push(key)
@@ -48,7 +48,7 @@ const traverse = exports.traverse = (config, root, breadcrumbs, op) => {
             breadcrumbs.pop()
         }
         return result
-    } else if (a.type(config)() == 'array') {
+    } else if (a.type(config) == 'array') {
         // needed so that arrays can set output the same way as objects within ops
         const dummy = {}
         const result = []
@@ -72,12 +72,12 @@ exports.unnest = config => traverse(config, config, [], (target, key, val) => {
 // read-only lookup, so that a missing path does not create intermediate objects in the config,
 // which also returns the breadcrumbs of the field it reaches, written the way traverse writes them
 const lookup = (root, path) => {
-    if (typeof path !== 'string') return {}
+    if (a.type(path) != 'string') return {}
     let step = root
     const breadcrumbs = []
     for (const level of path.split('.')) {
         // own properties of strings (like "length" or an index) are still readable
-        if (step === null || step === undefined || !Object.prototype.hasOwnProperty.call(step, level)) return {}
+        if (step === null || step === undefined || !u.has(step, level)) return {}
         breadcrumbs.push(Array.isArray(step) ? `[${level}]` : level)
         step = step[level]
     }
@@ -89,7 +89,7 @@ exports.inherit = config => {
     const stack = []
 
     const resolve = (val, breadcrumbs) => {
-        const type = a.type(val)()
+        const type = a.type(val)
         if (type !== 'object' && type !== 'array') return val
         if (cache.has(val)) return cache.get(val)
 
@@ -101,7 +101,7 @@ exports.inherit = config => {
             current = overlay(undefined, copy(val), breadcrumbs)
         }
 
-        const current_type = a.type(current)()
+        const current_type = a.type(current)
         let res = current
         if (current_type === 'object') {
             res = {}
@@ -124,8 +124,8 @@ exports.inherit = config => {
     // its own (or any nested) $extends in between, so that the local fields,
     // including their $unset markers, still apply last
     const overlay = (base, local, breadcrumbs) => {
-        const local_type = a.type(local)()
-        if (local_type === 'array' && a.type(base)() === 'array') {
+        const local_type = a.type(local)
+        if (local_type === 'array' && a.type(base) === 'array') {
             const res = copy(base)
             for (const [i, val] of local.entries()) {
                 res[i] = overlay(res[i], val, [...breadcrumbs, `[${i}]`])
@@ -145,7 +145,7 @@ exports.inherit = config => {
             delete local.$extends
             // only an object parent is layered under the targets, anything
             // else is replaced by them, and duplicate targets apply once
-            if (a.type(base)() !== 'object') base = undefined
+            if (a.type(base) !== 'object') base = undefined
             for (const target of list) {
                 if (base !== target) base = _extend(base, target)
             }
@@ -153,10 +153,10 @@ exports.inherit = config => {
             // the targets are cached, so results must not share their data
             if (list.length > 0 && Object.keys(local).length === 0) return copy(base)
         }
-        if (a.type(base)() !== 'object') return _extend(base, local)
+        if (a.type(base) !== 'object') return _extend(base, local)
         const res = copy(base)
         for (const [key, val] of Object.entries(local)) {
-            res[key] = overlay(res[key], val, [...breadcrumbs, key])
+            res[key] = overlay(u.has(res, key) ? res[key] : undefined, val, [...breadcrumbs, key])
             if (res[key] === undefined) delete res[key]
         }
         return res
@@ -168,7 +168,7 @@ exports.inherit = config => {
 exports.parameterize = config => traverse(config, config, [], (target, key, val, root, breadcrumbs) => {
 
     // we only care about objects
-    if (a.type(val)() !== 'object') {
+    if (a.type(val) !== 'object') {
         target[key] = val
         return 
     }
@@ -178,6 +178,7 @@ exports.parameterize = config => traverse(config, config, [], (target, key, val,
 
     // explicitly skipped (probably intermediate) template, remove (by not setting it)
     if (val.$skip) return
+    delete val.$skip
 
     // nothing to do here, just pass the original value through
     if (!params && !args) {
@@ -276,7 +277,7 @@ exports.concat = config => {
 
     // each field is resolved once, under its own breadcrumbs, however many fields reference it
     const resolve = (val, breadcrumbs) => {
-        if (typeof val !== 'string' || !val.startsWith(concat_prefix)) return val
+        if (a.type(val) != 'string' || !val.startsWith(concat_prefix)) return val
         // keys can contain dots, so the joined breadcrumbs could name two fields
         const id = JSON.stringify(breadcrumbs)
         if (cache.has(id)) return cache.get(id)
@@ -294,8 +295,8 @@ exports.concat = config => {
             if (ref.value === undefined) {
                 throw new Error(`Could not resolve reference "${node.path}" in $concat at "${name}"!`)
             }
-            if (!['string', 'number', 'boolean'].includes(typeof ref.value)) {
-                throw new Error(`Reference "${node.path}" in $concat at "${name}" should be a string, number or boolean, not ${a.type(ref.value)()}!`)
+            if (!['string', 'number', 'boolean'].includes(a.type(ref.value))) {
+                throw new Error(`Reference "${node.path}" in $concat at "${name}" should be a string, number or boolean, not ${a.type(ref.value)}!`)
             }
             return resolve(ref.value, ref.breadcrumbs)
         }

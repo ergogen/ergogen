@@ -35,6 +35,23 @@ describe('Anchor', function() {
             parse({ref: 'ten'}, 'name', points, undefined, true)(),
             [-10, 10, 90, {mirrored: true}]
         )
+        // names that would evaluate as math are still references
+        check(
+            parse({ref: 'e'}, 'name', {e: points.ten})(),
+            [10, 10, -90, {label: 'ten'}]
+        )
+    })
+
+    it('rejects inherited point names', function() {
+        for (const ref of ['toString', 'constructor']) {
+            parse({ref}, 'name', points).should.throw(`Unknown point reference "${ref}"`)
+        }
+    })
+
+    it('rejects inherited aggregator methods', function() {
+        for (const method of ['toString', 'constructor', '__proto__']) {
+            parse({aggregate: {method, parts: ['o']}}, 'name', points).should.throw(`Unknown aggregator method "${method}"`)
+        }
     })
 
     it('recursive', function() {
@@ -180,6 +197,27 @@ describe('Anchor', function() {
             parse({orient: 'ten', shift: [0, Math.SQRT2]}, 'name', points)(),
             [1, 1, -45, {}]
         )
+    })
+
+    it('prefers point names to angles in orient and rotate', function() {
+        const targets = {thumb: points.ten, '30': points.ten}
+        const units = {thumb: 30}
+        check(parse({orient: 'thumb'}, 'name', targets)(units), [0, 0, -45, {}])
+        check(parse({rotate: 'thumb'}, 'name', targets)(units), [0, 0, -45, {}])
+        // an expression or a literal number still gives an angle
+        check(parse({orient: '+thumb'}, 'name', targets)(units), [0, 0, 30, {}])
+        check(parse({orient: 30}, 'name', targets)(units), [0, 0, 30, {}])
+        check(parse({orient: '30'}, 'name', targets)(units), [0, 0, -45, {}])
+    })
+
+    it('looks up the mirrored point before trying an angle', function() {
+        const units = {thumb: 30}
+        const config = {orient: 'thumb'}
+        const targets = {mirror_thumb: points.mirror_ten}
+        check(parse(config, 'name', targets)(units), [0, 0, 30, {}])
+        check(parse(config, 'name', targets, undefined, true)(units), [0, 0, 45, {}])
+        const missing = parse(config, 'name', {thumb: points.ten}, undefined, true)
+        missing.bind(this, units).should.throw('Unknown point reference "mirror_thumb"')
     })
 
     it('rotate', function() {

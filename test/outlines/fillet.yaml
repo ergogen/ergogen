@@ -1,0 +1,118 @@
+points:
+  zones:
+    matrix:
+      columns:
+        pinky:
+        ring.key.stagger: 5
+      rows:
+        bottom:
+        home:
+outlines:
+  # fillet on the part that places bound keys
+  same-part:
+    - what: rectangle
+      where: true
+      size: 18
+      bound: true
+      fillet: 2
+  # the same keys, filleted from a later outline
+  _keys:
+    - what: rectangle
+      where: true
+      size: 18
+      bound: true
+  later-outline:
+    - what: outline
+      name: _keys
+      fillet: 2
+  # expand followed by fillet on the same part
+  expand-fillet:
+    - what: rectangle
+      where: true
+      size: 18
+      bound: true
+      expand: "2>"
+      fillet: 2
+  # multi-part outline with fillet on the first part
+  multi-part:
+    - what: rectangle
+      where: true
+      size: 18
+      bound: true
+      fillet: 2
+    - operation: subtract
+      what: circle
+      where: matrix_pinky_bottom
+      radius: 3
+  # overlapping stacked parts keep separate chains when filleted
+  stack-overlap:
+    - what: rectangle
+      where: matrix_pinky_bottom
+      adjust.shift: [-50, 0]
+      size: 10
+    - operation: stack
+      what: rectangle
+      where: matrix_pinky_bottom
+      adjust.shift: [-45, 0]
+      size: 10
+      fillet: 1
+  # a second filleted part on top of an earlier filleted part
+  two-fillets:
+    - what: rectangle
+      where: true
+      size: 18
+      bound: true
+      fillet: 2
+    - what: rectangle
+      where: matrix_pinky_bottom
+      adjust.shift: [-30, 10]
+      size: 10
+      fillet: 1
+  # a stacked part earlier in the outline does not prevent bound simplification
+  stack-bound:
+    - operation: stack
+      what: rectangle
+      where: matrix_pinky_bottom
+      adjust.shift: [-50, 0]
+      size: 6
+    - what: rectangle
+      where: true
+      size: 18
+      bound: true
+      fillet: 2
+  # bound simplification and overlapping stack chains both work in the same outline
+  stack-overlap-bound:
+    - what: rectangle
+      where: true
+      size: 18
+      bound: true
+    - operation: stack
+      what: rectangle
+      where: matrix_pinky_bottom
+      adjust.shift: [-50, 0]
+      size: 10
+    - operation: stack
+      what: rectangle
+      where: matrix_pinky_bottom
+      adjust.shift: [-45, 0]
+      size: 10
+      fillet: 2
+  # bezier segments keep their model context so fillet skips internal curve joints
+  bezier-fillet:
+    - what: path
+      segments:
+        - type: line
+          points:
+            - ref: matrix_pinky_bottom
+              shift: [10, 0]
+            - ref: matrix_pinky_bottom
+              shift: [-10, 0]
+        - type: bezier
+          points:
+            - ref: matrix_pinky_bottom
+              shift: [-25, 20]
+            - ref: matrix_pinky_bottom
+              shift: [25, 20]
+            - ref: matrix_pinky_bottom
+              shift: [10, 0]
+      fillet: 2
