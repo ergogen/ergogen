@@ -97,11 +97,14 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
             array: v => yaml.load(v),
             object: v => yaml.load(v),
             net: v => v,
-            anchor: v => yaml.load(v)
+            anchor: v => {
+                // an anchor is never a number, so text like "1" stays a point name
+                const loaded = yaml.load(v)
+                return a.type(loaded) == 'number' ? v : loaded
+            }
         }
         a.in(type, `${name}.params.${param_name}.type`, Object.keys(converters))
-        // strings written as math (with no units) are kept as they are
-        if (a.type(value) == 'string' && !a.is_num(value)()) {
+        if (a.type(value) == 'string') {
             value = u.template(value, point.meta)
             value = converters[type](value)
         }

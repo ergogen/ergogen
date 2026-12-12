@@ -1,0 +1,81 @@
+units:
+  w: 3
+points.zones.matrix:
+  key:
+    off: 0
+    on: 1
+    expr: 2 * 3
+pcbs.main.footprints:
+  # unitless math expression on a number param
+  plain:
+    what: pad
+    where: true
+    params:
+      net: a
+      width: 2 * 3
+  # same value with a unit
+  with_unit:
+    what: pad
+    where: true
+    params:
+      net: a
+      width: 2 * w
+  # templated math, strict boolean "1", and math text on a string param
+  templated:
+    what: pad
+    where: true
+    params:
+      net: a
+      width: '{{expr}}'
+      text: 2 * 3
+      mirrored: "1"
+  # numeric strings, unitless math, and templates on a boolean param
+  str_zero:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: "0"
+  math_zero:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: 1 - 1
+  math_one:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: 2 - 1
+  str_false:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: "false"
+  str_true:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: "true"
+  tmpl_zero:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: '{{off}}'
+  tmpl_one:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: '{{on}}'

@@ -522,16 +522,16 @@ describe('Interface', function() {
         named_joints.should.equal((await joints(0)).outlines.grown.dxf)
         named_joints.should.not.equal((await joints(1)).outlines.grown.dxf)
 
-        // footprint params written as math reach the footprint as they were written
+        // footprint params written as math are evaluated for number and boolean params only
         ergogen.inject('footprint', 'as_written_test', {
-            params: {num: 0, flag: false},
-            body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag})`
+            params: {num: 0, flag: false, text: '', end: {type: 'anchor', value: {}}},
+            body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag}) (text ${p.text}) (end ${p.end.x})`
         })
         const params = (await ergogen.process({
-            'points.zones.matrix': {},
-            'pcbs.main.footprints': [{what: 'as_written_test', where: true, params: {num: '1+2', flag: '0'}}]
+            'points.zones': {matrix: {}, 1: {anchor: {shift: [5, 0]}}},
+            'pcbs.main.footprints': [{what: 'as_written_test', where: 'matrix', params: {num: '1+2', flag: '0', text: '1+2', end: '1'}}]
         })).pcbs.main
-        params.should.contain('(num string 1+2) (flag string 0)')
+        params.should.contain('(num number 3) (flag boolean false) (text 1+2) (end 5)')
     })
 
     it('units validation', async function() {
