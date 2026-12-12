@@ -302,17 +302,81 @@ describe('Interface', function() {
             expression: ['u * 2 + 1', 68],
             // an anchor object: 2 * (19 + 4 / 2) - 10
             anchored: [{shift: ['u', 0], distance: 'u - 15'}, 32],
+            // anchor forms without distance: object, point name, and list of steps
+            plain: [{ref: 'mirror_literal'}, 90],
+            named: ['mirror_literal', 90],
+            listed: [[{ref: 'literal'}, {shift: [35, 0]}], 80]
         }
         const zones = Object.fromEntries(Object.entries(axes).map(([name, [mirror]], index) => [name, {anchor: {shift: [10, 20 * index]}, mirror}]))
-        const points = (await ergogen.process({units: {u: 19}, points: {mirror: 'u * 2', zones}})).points
+        const coords = result => Object.fromEntries(Object.entries(result.points).map(([name, point]) => [name, [point.x, point.y]]))
+        const actual = coords(await ergogen.process({units: {u: 19}, points: {mirror: 'u * 2', zones}}))
         // each zone has a single point and its mirror image, at the same height
-        const actual = Object.fromEntries(Object.entries(points).map(([name, point]) => [name, [point.x, point.y]]))
         const expected = {}
         for (const [index, [name, [, x]]] of Object.entries(axes).entries()) {
             expected[name] = [10, 20 * index]
             expected[`mirror_${name}`] = [x, 20 * index]
         }
         actual.should.deep.equal(expected)
+
+        // point-name and list anchors work on both points.mirror and a zone's own mirror
+        const two_cols = {pinky: {}, ring: {}}
+        const at_ring = {
+            matrix_pinky: [0, 0],
+            matrix_ring: [19, 0],
+            mirror_matrix_pinky: [38, 0],
+            mirror_matrix_ring: [19, 0]
+        }
+        const shifted_ring = {
+            matrix_pinky: [0, 0],
+            matrix_ring: [19, 0],
+            mirror_matrix_pinky: [78, 0],
+            mirror_matrix_ring: [59, 0]
+        }
+        coords(await ergogen.process({
+            points: {zones: {matrix: {columns: two_cols}}, mirror: 'matrix_ring'}
+        })).should.deep.equal(at_ring)
+        coords(await ergogen.process({
+            points: {zones: {matrix: {columns: two_cols}}, mirror: [{ref: 'matrix_ring'}, {shift: [20, 0]}]}
+        })).should.deep.equal(shifted_ring)
+        coords(await ergogen.process({
+            points: {zones: {matrix: {columns: two_cols, mirror: 'matrix_ring'}}}
+        })).should.deep.equal(at_ring)
+        coords(await ergogen.process({
+            points: {zones: {matrix: {columns: two_cols, mirror: ['matrix_ring', {shift: [20, 0]}]}}}
+        })).should.deep.equal(shifted_ring)
+
+        // a point name wins over a variable or a number, unless written as a literal number or an expression
+        const named = name => ({zones: {matrix: {columns: {pinky: {}, ring: {key: {name}}}}}})
+        const axis = async mirror => coords(await ergogen.process({
+            variables: {axis: 50},
+            points: {...named('axis'), mirror}
+        })).mirror_matrix_pinky
+        const forty = async mirror => coords(await ergogen.process({
+            points: {...named('40'), mirror}
+        })).mirror_matrix_pinky
+        const pinkies = await Promise.all([
+            axis('axis'), axis({ref: 'axis'}), axis('+axis'), forty('40'), forty(40)
+        ])
+        // mirrored across x = 19 by the point, and across x = 50 or x = 40 by the number
+        pinkies.should.deep.equal([[38, 0], [38, 0], [100, 0], [38, 0], [80, 0]])
+
+        // unknown point references and non-anchor types fail with the mirror breadcrumb
+        await Promise.all([
+            ergogen.process({'points.zones.matrix': {}, 'points.mirror': 'toString'})
+                .should.be.rejectedWith('Unknown point reference "toString" in anchor "points.mirror"!'),
+            ergogen.process({'points.zones.matrix': {}, 'points.mirror': 'missing'})
+                .should.be.rejectedWith('Unknown point reference "missing" in anchor "points.mirror"!'),
+            ergogen.process({'points.zones.matrix': {mirror: 'missing'}})
+                .should.be.rejectedWith('Unknown point reference "missing" in anchor "points.zones.matrix.mirror"!'),
+            ergogen.process({'points.zones.matrix': {}, 'points.mirror': true})
+                .should.be.rejectedWith('Field "points.mirror" should be of type object!'),
+            ergogen.process({'points.zones.matrix': {}, 'points.mirror': null})
+                .should.be.rejectedWith('Field "points.mirror" should be of type object!'),
+            ergogen.process({'points.zones.matrix': {mirror: true}})
+                .should.be.rejectedWith('Field "points.zones.matrix.mirror" should be of type object!'),
+            ergogen.process({'points.zones.matrix': {mirror: null}})
+                .should.be.rejectedWith('Field "points.zones.matrix.mirror" should be of type object!')
+        ])
     })
 
     it('mirror overrides', async function() {
