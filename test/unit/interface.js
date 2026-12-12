@@ -481,6 +481,41 @@ describe('Interface', function() {
         pcb.should.contain('(net 5 "hasOwnProperty")')
     })
 
+    it('pcb param types', async function() {
+        const footprint = (what, params, points={'points.zones.matrix': {}}) => ergogen.process({
+            ...points,
+            'pcbs.main.footprints': [{what, where: true, params}]
+        })
+        const mistyped = (what, params, param, type, points) => footprint(what, params, points)
+            .should.be.rejectedWith(`Field "pcbs.main.footprints.0.params.${param}" should be of type ${type}!`)
+        const pad = params => ({net: 'a', ...params})
+        const mx = params => ({from: 'a', to: 'b', ...params})
+        await Promise.all([
+            // number params
+            ...[true, false, null, [2, 3], {a: 1}].map(width => mistyped('pad', pad({width}), 'width', 'number')),
+            // boolean params
+            ...[null, [0], {}].map(reverse => mistyped('mx', mx({reverse}), 'reverse', 'boolean')),
+            // string params
+            ...[null, ['a'], {}].map(text => mistyped('pad', pad({text}), 'text', 'string')),
+            // object and array params
+            ...[[1], 5, null].map(start => mistyped('arrobj_test', {start}, 'start', 'object')),
+            ...[{a: 1}, 5, null].map(end => mistyped('arrobj_test', {end}, 'end', 'array')),
+            // mirror overrides
+            mistyped('pad', pad({mirror: {width: true}}), 'width', 'number', {'points.zones.matrix': {}, 'points.mirror': 20})
+        ])
+        // matching values, numbers on boolean params, and scalars on string params still build
+        ;(await footprint('pad', pad({width: 2, text: 5}))).pcbs.main.should.contain('(size 2 1)')
+        for (const reverse of [1, 0, 2]) await footprint('mx', mx({reverse}))
+        ;(await footprint('arrobj_test', {start: {x: 1, y: 2}, end: [[3, 4]]})).pcbs.main
+            .should.contain('(fp_line (start 1 2) (end 3 4) (layer Dwgs.User) (width 0.05))')
+        // defaults the config did not write are never checked
+        ergogen.inject('footprint', 'unwritten_test', {
+            params: {num: {type: 'number', value: undefined}},
+            body: p => `(num ${p.num})`
+        })
+        ;(await footprint('unwritten_test', {})).pcbs.main.should.contain('(num undefined)')
+    })
+
     it('pcb params with inherited names', async function() {
         // a custom footprint can name its params like Object.prototype members
         ergogen.inject('footprint', 'inherited_params_test', {

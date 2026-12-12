@@ -104,9 +104,18 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
             }
         }
         a.in(type, `${name}.params.${param_name}.type`, Object.keys(converters))
+        const written_types = {
+            string: ['string', 'number', 'boolean'],
+            number: ['number'],
+            boolean: ['boolean', 'number'],
+            array: ['array'],
+            object: ['object']
+        }
         if (a.type(value) == 'string') {
             value = u.template(value, point.meta)
             value = converters[type](value)
+        } else if (u.has(params, param_name) && u.has(written_types, type)) {
+            a.assert(written_types[type].includes(a.type(value)), `Field "${name}.params.${param_name}" should be of type ${type}!`)
         }
 
         // type-specific postprocessing
