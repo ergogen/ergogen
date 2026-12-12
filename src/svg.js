@@ -53,7 +53,6 @@ const offset_regex = new RegExp(`^\\s*(${number_source})(?:px|mm|cm|in|pt|pc|em|
 
 // maps keyed by svg input never inherit (e.g. "constructor") from Object.prototype
 const own = (fields={}) => Object.assign(Object.create(null), fields)
-const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 const no_namespaces = Object.freeze(own())
 
 const entities = own({lt: '<', gt: '>', amp: '&', quot: '"', apos: '\''})
@@ -136,7 +135,7 @@ const path_data = exports.path_data = (data, label) => {
         const start = pos
         const letter = data[pos]
         const command = letter.toLowerCase()
-        if (!has(path_commands, command)) fail(`unexpected "${letter}" at offset ${pos}`)
+        if (!u.has(path_commands, command)) fail(`unexpected "${letter}" at offset ${pos}`)
         if (!tokens.length && command != 'm') fail(`it should start with a moveto ("M" or "m"), not "${letter}"`)
         const arity = path_commands[command]
         const relative = letter == command
@@ -188,7 +187,7 @@ const path_data = exports.path_data = (data, label) => {
 const decode = (raw, name) => raw.replace(/&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([A-Za-z]+))?;?/g, (match, hex, dec, entity) => {
     a.assert(match.length > 1 && match.endsWith(';'), `SVG outline "${name}" contains a malformed entity "${match}"!`)
     if (entity !== undefined) {
-        a.assert(has(entities, entity), `SVG outline "${name}" contains an unknown entity "${match}"!`)
+        a.assert(u.has(entities, entity), `SVG outline "${name}" contains an unknown entity "${match}"!`)
         return entities[entity]
     }
     const code = hex !== undefined ? parseInt(hex, 16) : parseInt(dec, 10)
@@ -199,7 +198,7 @@ const decode = (raw, name) => raw.replace(/&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([A-Za
 const parse_attributes = (raw, name) => {
     const attributes = own()
     for (const [, key, double, single] of raw.matchAll(attribute_regex)) {
-        a.assert(!has(attributes, key), `SVG outline "${name}" repeats the attribute "${key}" on an element!`)
+        a.assert(!u.has(attributes, key), `SVG outline "${name}" repeats the attribute "${key}" on an element!`)
         attributes[key] = decode(double !== undefined ? double : single, name)
     }
     return attributes
@@ -278,7 +277,7 @@ const namespace_of = (qname, namespaces, name) => {
     const colon = qname.indexOf(':')
     if (colon == -1) return namespaces['']
     const prefix = qname.slice(0, colon)
-    a.assert(has(namespaces, prefix), `SVG outline "${name}" uses the undeclared namespace prefix "${prefix}"!`)
+    a.assert(u.has(namespaces, prefix), `SVG outline "${name}" uses the undeclared namespace prefix "${prefix}"!`)
     return namespaces[prefix]
 }
 

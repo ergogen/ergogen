@@ -1,3 +1,4 @@
+const u = require('./utils')
 const a = require('./assert')
 
 const default_units = {
@@ -20,7 +21,7 @@ exports.parse = (config = {}) => {
     const merged = {...default_units, ...raw_units, ...raw_variables}
     const units = {}
     for (const [key, val] of Object.entries(merged)) {
-        const section = Object.prototype.hasOwnProperty.call(raw_variables, key) ? 'variables' : 'units'
+        const section = u.has(raw_variables, key) ? 'variables' : 'units'
         a.assert(!a.math_constants.has(key), `Field "${section}.${key}" cannot redefine mathjs constant "${key}"!`)
         units[key] = a.sane(val, `${section}.${key}`, 'number')(units)
     }
