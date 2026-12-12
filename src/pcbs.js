@@ -86,7 +86,7 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         }
 
         // combine default value with potential user override
-        let value = params[param_name] !== undefined ? params[param_name] : parsed_def.value
+        let value = u.has(params, param_name) ? params[param_name] : parsed_def.value
         const type = parsed_def.type
 
         // templating support, with conversion back to raw datatypes
