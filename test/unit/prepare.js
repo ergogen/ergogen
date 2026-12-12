@@ -10,6 +10,14 @@ describe('Prepare', function() {
         p.unnest({'root': [{
             'a.b': 1
         }]}).should.deep.equal({root: [{a: {b: 1}}]})
+        // undefined and sparse array slots keep their positions
+        p.unnest({shift: [undefined, 20]}).should.deep.equal({shift: [undefined, 20]})
+        p.unnest({shift: [10, undefined]}).should.deep.equal({shift: [10, undefined]})
+        p.unnest({list: [1, undefined, {'a.b': 2}]}).should.deep.equal({list: [1, undefined, {a: {b: 2}}]})
+        const sparse = [1, , 3]
+        const unnested_sparse = p.unnest({arr: sparse})
+        unnested_sparse.arr.should.deep.equal([1, undefined, 3])
+        Object.keys(unnested_sparse.arr).should.deep.equal(['0', '1', '2'])
     })
 
     it('extend', function() {
@@ -556,6 +564,49 @@ describe('Prepare', function() {
                 $args: ['in"jection']
             }
         }).should.throw('valid')
+
+        // skipped items and unused templates are omitted from arrays without copying neighbors
+        p.parameterize({
+            first: [{a: 1, $skip: true}, {a: 2}],
+            middle: [{a: 1}, {a: 2, $skip: true}, {a: 3}],
+            last: [{a: 1}, {a: 2, $skip: true}],
+            all: [{a: 1, $skip: true}, {a: 2, $skip: true}],
+            unused: [{a: 'P', $params: ['P']}, {a: 1}, {a: 'P', $params: ['P']}],
+            kept_false: [{a: 1, $skip: false}, {a: 2, $skip: true}, {a: 3, $skip: false}],
+            mixed: [
+                {a: 'PAR', $params: ['PAR']},
+                {a: 'PAR', $params: ['PAR'], $args: [1]},
+                {a: 2, $skip: true},
+                {a: 3}
+            ],
+            nested: [
+                [{a: 1, $skip: true}, {a: 2}],
+                {keep: {a: 3}, drop: {a: 4, $skip: true}}
+            ]
+        }).should.deep.equal({
+            first: [{a: 2}],
+            middle: [{a: 1}, {a: 3}],
+            last: [{a: 1}],
+            all: [],
+            unused: [{a: 1}],
+            kept_false: [{a: 1}, {a: 3}],
+            mixed: [{a: '1'}, {a: 3}],
+            nested: [
+                [{a: 2}],
+                {keep: {a: 3}}
+            ]
+        })
+
+        // undefined array slots (such as from $unset) stay intact alongside skipped items
+        p.parameterize({
+            unset_slots: [10, undefined],
+            leading_unset: [undefined, 20],
+            with_skip: [{a: 1, $skip: true}, undefined, {a: 2}]
+        }).should.deep.equal({
+            unset_slots: [10, undefined],
+            leading_unset: [undefined, 20],
+            with_skip: [undefined, {a: 2}]
+        })
     })
 
     it('concat', function() {
@@ -797,6 +848,12 @@ describe('Prepare', function() {
             }
             for (let i = 1; i <= 40; i++) chain[`l${i}`] = `$concat(l${i - 1}, l${i - 1})`
             p.concat(chain).l40.should.equal('')
+
+            // undefined array slots stay intact through concat
+            p.concat({
+                a: 'foo',
+                list: [undefined, '$concat(a)', undefined]
+            }).list.should.deep.equal([undefined, 'foo', undefined])
         }
     })
 })

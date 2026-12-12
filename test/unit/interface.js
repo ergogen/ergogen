@@ -82,7 +82,42 @@ describe('Interface', function() {
                 }
             }).should.eventually.have.deep.nested.property('canonical.points.zones.matrix.key', {
                 a: '1'
-            })
+            }),
+            // skipped and unused list items are omitted rather than duplicated or left undefined
+            (async () => {
+                const mx = {what: 'mx', params: {from: 'A', to: 'B'}}
+                const skipped = {what: 'diode', params: {from: 'B', to: 'C'}, $skip: true}
+                const unused = {what: 'diode', params: {from: 'P', to: 'C'}, $params: ['P']}
+                for (const footprints of [
+                    [mx, skipped],
+                    [skipped, mx],
+                    [unused, mx, skipped]
+                ]) {
+                    const res = await ergogen.process({
+                        'points.zones.matrix': {},
+                        pcbs: {main: {footprints}}
+                    }, {debug: true})
+                    res.canonical.pcbs.main.footprints.should.deep.equal([mx])
+                    res.pcbs.main.should.include('(fp_text reference "S1"')
+                    res.pcbs.main.should.not.include('(fp_text reference "S2"')
+                    res.pcbs.main.should.not.include('(fp_text reference "D1"')
+                }
+            })(),
+            // undefined shift slots in js configs keep their positions through unnest
+            (async () => {
+                const res = await ergogen.process({
+                    points: {
+                        zones: {
+                            a: {anchor: {shift: [undefined, 20]}},
+                            b: {anchor: {shift: [10, undefined]}}
+                        }
+                    }
+                })
+                res.points.a.x.should.equal(0)
+                res.points.a.y.should.equal(20)
+                res.points.b.x.should.equal(10)
+                res.points.b.y.should.equal(0)
+            })()
         ])
     })
     

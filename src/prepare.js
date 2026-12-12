@@ -50,13 +50,13 @@ const traverse = exports.traverse = (config, root, breadcrumbs, op) => {
         return result
     } else if (a.type(config) == 'array') {
         // needed so that arrays can set output the same way as objects within ops
-        const dummy = {}
         const result = []
         let index = 0
         for (const val of config) {
+            const dummy = {}
             breadcrumbs.push(`[${index}]`)
             op(dummy, 'dummykey', traverse(val, root, breadcrumbs, op), root, breadcrumbs)
-            result[index] = dummy.dummykey
+            if (u.has(dummy, 'dummykey')) result.push(dummy.dummykey)
             breadcrumbs.pop()
             index++
         }
@@ -65,9 +65,18 @@ const traverse = exports.traverse = (config, root, breadcrumbs, op) => {
     return config
 }
 
-exports.unnest = config => traverse(config, config, [], (target, key, val) => {
-    u.deep(target, key, val)
-})
+const unnest = exports.unnest = config => {
+    if (a.type(config) == 'object') {
+        const result = {}
+        for (const [key, val] of Object.entries(config)) {
+            u.deep(result, key, unnest(val))
+        }
+        return result
+    } else if (a.type(config) == 'array') {
+        return Array.from(config, unnest)
+    }
+    return config
+}
 
 // read-only lookup, so that a missing path does not create intermediate objects in the config,
 // which also returns the breadcrumbs of the field it reaches, written the way traverse writes them
