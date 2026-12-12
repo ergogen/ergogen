@@ -42,6 +42,12 @@ describe('Anchor', function() {
         )
     })
 
+    it('rejects inherited point names', function() {
+        for (const ref of ['toString', 'constructor']) {
+            parse({ref}, 'name', points).should.throw(`Unknown point reference "${ref}"`)
+        }
+    })
+
     it('recursive', function() {
         // recursive references are supported (keeping metadata)
         check(
@@ -185,11 +191,27 @@ describe('Anchor', function() {
             parse({orient: 'ten', shift: [0, Math.SQRT2]}, 'name', points)(),
             [1, 1, -45, {}]
         )
-        // a name that is both a point and a variable is still a number
-        check(
-            parse({orient: 'ten'}, 'name', points)({ten: 30}),
-            [0, 0, 30, {}]
-        )
+    })
+
+    it('prefers point names to angles in orient and rotate', function() {
+        const targets = {thumb: points.ten, '30': points.ten}
+        const units = {thumb: 30}
+        check(parse({orient: 'thumb'}, 'name', targets)(units), [0, 0, -45, {}])
+        check(parse({rotate: 'thumb'}, 'name', targets)(units), [0, 0, -45, {}])
+        // an expression or a literal number still gives an angle
+        check(parse({orient: '+thumb'}, 'name', targets)(units), [0, 0, 30, {}])
+        check(parse({orient: 30}, 'name', targets)(units), [0, 0, 30, {}])
+        check(parse({orient: '30'}, 'name', targets)(units), [0, 0, -45, {}])
+    })
+
+    it('looks up the mirrored point before trying an angle', function() {
+        const units = {thumb: 30}
+        const config = {orient: 'thumb'}
+        const targets = {mirror_thumb: points.mirror_ten}
+        check(parse(config, 'name', targets)(units), [0, 0, 30, {}])
+        check(parse(config, 'name', targets, undefined, true)(units), [0, 0, 45, {}])
+        const missing = parse(config, 'name', {thumb: points.ten}, undefined, true)
+        missing.bind(this, units).should.throw('Unknown point reference "mirror_thumb"')
     })
 
     it('rotate', function() {
