@@ -446,6 +446,23 @@ describe('Interface', function() {
         pcb.should.contain('(net 5 "hasOwnProperty")')
     })
 
+    it('pcb params with inherited names', async function() {
+        // a custom footprint can name its params like Object.prototype members
+        ergogen.inject('footprint', 'inherited_params_test', {
+            params: {toString: 'text', valueOf: 3, constructor: {type: 'net', value: 'GND'}},
+            body: p => `(toString ${p.toString}) (valueOf ${p.valueOf}) (constructor ${p.constructor.name})`
+        })
+        const pcb = async params => (await ergogen.process({
+            'points.zones.matrix': {},
+            'pcbs.main.footprints': [{what: 'inherited_params_test', where: true, params}]
+        })).pcbs.main
+        // omitted params get their defaults
+        ;(await pcb()).should.contain('(toString text) (valueOf 3) (constructor GND)')
+        // given params get the config values
+        ;(await pcb({toString: 'given', valueOf: 5, constructor: 'VCC'}))
+            .should.contain('(toString given) (valueOf 5) (constructor VCC)')
+    })
+
     it('strings as written', async function() {
         // names that would evaluate as math still name outlines and cases
         const named = await ergogen.process({
