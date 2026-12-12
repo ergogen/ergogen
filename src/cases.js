@@ -1,4 +1,5 @@
 const m = require('makerjs')
+const u = require('./utils')
 const a = require('./assert')
 const o = require('./operation')
 
@@ -68,8 +69,8 @@ exports.parse = (config, outlines, units) => {
             if (what == 'outline') {
                 const extrude = a.sane(part.extrude === undefined ? 1 : part.extrude, `${part_qname}.extrude`, 'number')(units)
                 a.assert(extrude !== 0, `Field "${part_qname}.extrude" should not be 0!`)
+                a.assert(u.has(outlines, name), `Field "${part_qname}.name" does not name a valid outline!`)
                 const outline = outlines[name]
-                a.assert(outline, `Field "${part_qname}.name" does not name a valid outline!`)
                 // This is a hack to separate multiple calls to the same outline with different extrude values
                 // I know it needlessly duplicates a lot of code, but it's the quickest fix in the short term
                 // And on the long run, we'll probably be moving to CADQuery anyway...

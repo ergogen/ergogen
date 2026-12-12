@@ -1,8 +1,7 @@
+const u = require('./utils')
 const a = require('./assert')
 const Point = require('./point')
 const m = require('makerjs')
-
-const has_point = (points, ref) => Object.prototype.hasOwnProperty.call(points, ref)
 
 const mirror_ref = exports.mirror = (ref, mirror=true) => {
     if (mirror) {
@@ -102,7 +101,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
         // base case, resolve directly
         if (a.type(raw.ref) == 'string') {
             const parsed_ref = mirror_ref(raw.ref, mirror)
-            a.assert(has_point(points, parsed_ref), `Unknown point reference "${parsed_ref}" in anchor "${name}"!`)
+            a.assert(u.has(points, parsed_ref), `Unknown point reference "${parsed_ref}" in anchor "${name}"!`)
             point = points[parsed_ref].clone()
         // recursive case
         } else {
@@ -113,7 +112,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
     if (raw.aggregate !== undefined) {
         raw.aggregate = a.sane(raw.aggregate, `${name}.aggregate`, 'object')()
         raw.aggregate.method = a.sane(raw.aggregate.method || 'average', `${name}.aggregate.method`, 'string')()
-        a.assert(aggregators[raw.aggregate.method], `Unknown aggregator method "${raw.aggregate.method}" in anchor "${name}"!`)
+        a.assert(u.has(aggregators, raw.aggregate.method), `Unknown aggregator method "${raw.aggregate.method}" in anchor "${name}"!`)
         raw.aggregate.parts = a.sane(raw.aggregate.parts || [], `${name}.aggregate.parts`, 'array')()
 
         const parts = []
@@ -133,7 +132,7 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
     const rotator = (config, name, point) => {
         // a point name takes precedence over an angle, even if its mirror is missing
         const is_point = a.type(config) == 'string' && (
-            has_point(points, config) || (mirror && has_point(points, mirror_ref(config)))
+            u.has(points, config) || (mirror && u.has(points, mirror_ref(config)))
         )
         if (!is_point && a.is_num(config)(units)) {
             let angle = a.sane(config, name, 'number')(units)

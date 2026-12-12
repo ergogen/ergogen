@@ -44,6 +44,16 @@ describe('Filter', function() {
 
     const names = points => points.map(p => p.meta.name)
     
+    it('inherited mirror names', function() {
+        // points that mirror to an inherited name (like "toString") have no mirror pair to clone
+        const inherited = {}
+        for (const name of ['mirror_toString', 'mirror_constructor', 'mirror___proto__']) {
+            inherited[name] = new Point(0, 0, 0, {name})
+        }
+        filter(true, '', inherited, undefined, 'clone').should.deep.equal([])
+        filter('mirror_toString', '', inherited, undefined, 'both').should.deep.equal([inherited.mirror_toString])
+    })
+
     it('similar', function() {
         // simple name string
         names(filter('one', '', points)).should.deep.equal(['one'])
@@ -59,6 +69,11 @@ describe('Filter', function() {
         // negation
         names(filter('meta.tags ~ -/n/', '', points)).should.deep.equal(['one', 'three', 'mirror_one'])
         names(filter('meta.name,meta.tags ~ -/n/', '', points)).should.deep.equal(['three'])
+        // keys can reach inherited fields, like the "p" getter, and reading them changes no point
+        names(filter('p.1 ~ 2', '', points)).should.deep.equal(['two'])
+        names(filter('meta.missing.key,__proto__.key ~ key', '', points)).should.deep.equal([])
+        points.one.should.be.an.instanceof(Point)
+        points.one.meta.should.deep.equal({name: 'one', tags: ['odd']})
         // arrays OR by default at odd levels (including top level)...
         names(filter(['one', 'two'], '', points)).should.deep.equal(['one', 'two'])
         // ...and AND at even levels

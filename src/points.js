@@ -153,8 +153,8 @@ const render_zone = exports._render_zone = (zone_name, zone, anchor, global_key,
                 global_key,
                 zone_wide_key,
                 col.key,
-                zone_wide_rows[row] || {},
-                col.rows[row] || {}
+                u.has(zone_wide_rows, row) ? zone_wide_rows[row] : {},
+                u.has(col.rows, row) ? col.rows[row] : {}
             )
 
             key.zone = zone
@@ -293,9 +293,9 @@ const perform_autobind = exports._perform_autobind = (points, units) => {
         const zone = mirrorzone(p)
         const col = p.meta.col.name
 
-        if (!bounds[zone]) bounds[zone] = {}
-        if (!bounds[zone][col]) bounds[zone][col] = {min: Infinity, max: -Infinity}
-        if (!col_lists[zone]) col_lists[zone] = Object.keys(p.meta.zone.columns)
+        if (!u.has(bounds, zone)) bounds[zone] = {}
+        if (!u.has(bounds[zone], col)) bounds[zone][col] = {min: Infinity, max: -Infinity}
+        if (!u.has(col_lists, zone)) col_lists[zone] = Object.keys(p.meta.zone.columns)
 
         bounds[zone][col].min = Math.min(bounds[zone][col].min, p.y)
         bounds[zone][col].max = Math.max(bounds[zone][col].max, p.y)
