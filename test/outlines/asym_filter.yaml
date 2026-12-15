@@ -34,7 +34,7 @@ outlines:
         - matrix_c3_r3
       asym: clone
       size: 18
-  # filters that match both halves should only yield the mirrored half, too
+  # each match is cloned on its own, so filters that match both halves should yield both halves
   clone-regex:
     - what: rectangle
       where: /matrix/

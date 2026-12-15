@@ -27,14 +27,17 @@ describe('Filter', function() {
         // points should only be returned on their respective halves
         // - so `source` is every match
         filter(true, '', points, undefined, 'source').should.deep.equal(Object.values(points))
-        // - `clone` is the mirror image of every match, which maps one to mirror_one, and two/three to nothing (as they don't have mirror parts)
-        // mirror_one is not cloned back to one, as its source half also matched
-        filter(true, '', points, undefined, 'clone').should.deep.equal([points.mirror_one])
-        filter('/^o/', '', points, undefined, 'clone').should.deep.equal([points.mirror_one])
-        // but a match on the mirrored half only still clones back to the source half
+        // - `clone` is the mirror image of every match, which maps one to mirror_one, mirror_one to one, and two/three to nothing (as they don't have mirror parts)
+        filter(true, '', points, undefined, 'clone').should.deep.equal([points.mirror_one, points.one])
+        filter('/^o/', '', points, undefined, 'clone').should.deep.equal([points.mirror_one, points.one])
+        // each match is mirrored on its own, so a match on one half only lands on the other
+        filter('one', '', points, undefined, 'clone').should.deep.equal([points.mirror_one])
         filter('mirror_one', '', points, undefined, 'clone').should.deep.equal([points.one])
-        // - and `both` is every match plus its mirror image as well
+        // - and `both` is every match plus its mirror image as well, without duplicates
         filter(true, '', points, undefined, 'both').should.deep.equal(Object.values(points))
+        filter('mirror_one', '', points, undefined, 'both').should.deep.equal([points.mirror_one, points.one])
+        // the mirrored half alone can be matched directly, without `asym`
+        filter('meta.mirrored ~ true', '', points).should.deep.equal([points.mirror_one])
         // objects just propagate to anchor (and then wrap in array for consistency)
         filter({}, '', points).should.deep.equal([anchor({}, '', points)()])
         filter({}, '', points, undefined, 'source').should.deep.equal([anchor({}, '', points)()])
