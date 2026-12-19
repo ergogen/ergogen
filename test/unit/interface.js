@@ -580,6 +580,35 @@ describe('Interface', function() {
         ;(await footprint('unwritten_test', {})).pcbs.main.should.contain('(num undefined)')
     })
 
+    it('pcb params with non-finite numbers', async function() {
+        const pad = params => ergogen.process(`
+            units.gap: 0
+            points.zones.matrix:
+            points.mirror: 20
+            pcbs.main.footprints:
+              - what: pad
+                where: true
+                params: {net: a, ${params}}
+        `)
+        const nonfinite = [
+            // expressions, with or without units
+            '1/0', '-1/0', '0/0', 'u/gap', 'gap/gap',
+            // numbers written directly
+            '.inf', '-.inf', '.nan'
+        ]
+        const rejected = params => pad(params).should.be.rejectedWith(
+            'Field "pcbs.main.footprints.0.params.width" should be a finite number!'
+        )
+        await Promise.all(nonfinite.flatMap(val => [
+            rejected(`width: ${val}`),
+            rejected(`mirror: {width: ${val}}`)
+        ]))
+        // finite numbers still build, whether written directly or as an expression
+        const pcb = (await pad('width: 1/4, height: 0, mirror: {width: -2.5, height: u/2}')).pcbs.main
+        pcb.should.contain('(size 0.25 0)')
+        pcb.should.contain('(size -2.5 9.5)')
+    })
+
     it('pcb params with inherited names', async function() {
         // a custom footprint can name its params like Object.prototype members
         ergogen.inject('footprint', 'inherited_params_test', {

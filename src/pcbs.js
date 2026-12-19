@@ -88,8 +88,11 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         }
 
         // combine default value with potential user override
-        let value = u.has(params, param_name) ? params[param_name] : parsed_def.value
+        const written = u.has(params, param_name)
+        let value = written ? params[param_name] : parsed_def.value
         const type = parsed_def.type
+        // deepcopy goes through JSON, which turns non-finite numbers into null
+        if (type == 'number' && written && value === null) value = original_params[param_name]
 
         // templating support, with conversion back to raw datatypes
         const converters = {
@@ -117,8 +120,11 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         if (a.type(value) == 'string') {
             value = u.template(value, point.meta)
             value = converters[type](value)
-        } else if (u.has(params, param_name) && u.has(written_types, type)) {
+        } else if (written && u.has(written_types, type)) {
             a.assert(written_types[type].includes(a.type(value)), `Field "${name}.params.${param_name}" should be of type ${type}!`)
+        }
+        if (type == 'number' && written) {
+            a.assert(Number.isFinite(value), `Field "${name}.params.${param_name}" should be a finite number!`)
         }
 
         // type-specific postprocessing
