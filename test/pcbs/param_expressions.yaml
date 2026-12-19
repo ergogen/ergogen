@@ -1,5 +1,7 @@
 units:
   w: 3
+  flag: true
+  no_flag: false
 points.zones.matrix:
   key:
     off: 0
@@ -79,3 +81,39 @@ pcbs.main.footprints:
       from: a
       to: b
       reverse: '{{on}}'
+  # flags, negation, comparisons and ternaries on a boolean param
+  flag_true:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: flag
+  flag_false:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: no_flag
+  flag_not:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: not no_flag
+  flag_compare:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: w == 3
+  flag_ternary:
+    what: mx
+    where: true
+    params:
+      from: a
+      to: b
+      reverse: "flag ? true : false"

@@ -623,14 +623,15 @@ describe('Interface', function() {
 
         // footprint params written as math are evaluated for number and boolean params only
         ergogen.inject('footprint', 'as_written_test', {
-            params: {num: 0, flag: false, text: '', end: {type: 'anchor', value: {}}},
-            body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag}) (text ${p.text}) (end ${p.end.x})`
+            params: {num: 0, flag: false, on: false, text: '', end: {type: 'anchor', value: {}}},
+            body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag}) (on ${typeof p.on} ${p.on}) (text ${p.text}) (end ${p.end.x})`
         })
         const params = (await ergogen.process({
+            units: {choc: true},
             'points.zones': {matrix: {}, 1: {anchor: {shift: [5, 0]}}},
-            'pcbs.main.footprints': [{what: 'as_written_test', where: 'matrix', params: {num: '1+2', flag: '0', text: '1+2', end: '1'}}]
+            'pcbs.main.footprints': [{what: 'as_written_test', where: 'matrix', params: {num: '1+2', flag: '0', on: 'choc', text: '1+2', end: '1'}}]
         })).pcbs.main
-        params.should.contain('(num number 3) (flag boolean false) (text 1+2) (end 5)')
+        params.should.contain('(num number 3) (flag boolean false) (on boolean true) (text 1+2) (end 5)')
     })
 
     it('units validation', async function() {
