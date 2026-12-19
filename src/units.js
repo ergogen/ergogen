@@ -23,7 +23,10 @@ exports.parse = (config = {}) => {
     for (const [key, val] of Object.entries(merged)) {
         const section = u.has(raw_variables, key) ? 'variables' : 'units'
         a.assert(!a.math_constants.has(key), `Field "${section}.${key}" cannot redefine mathjs constant "${key}"!`)
-        units[key] = a.sane(val, `${section}.${key}`, 'number')(units)
+        // predefined units feed number fields directly, while custom ones can also be flags
+        const field = `${section}.${key}`
+        const check = u.has(default_units, key) ? a.sane(val, field, 'number') : a.num_or_flag(val, field)
+        units[key] = check(units)
     }
     return units
 }

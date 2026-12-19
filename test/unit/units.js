@@ -37,7 +37,7 @@ describe('Units', function() {
                 a: 'b + 1',
                 b: 'cx / 2'
             }
-        }).should.throw('Field "units.a" should be of type number!')
+        }).should.throw('Field "units.a" should be of type number or boolean!')
         // overriding a default unit updates the dependent defaults in place
         const custom_u = u.parse({
             units: {
@@ -74,6 +74,69 @@ describe('Units', function() {
         custom_u.$default_height.should.equal(17)
     })
 
+    it('flags', function() {
+        // custom units can be boolean flags, written as literals or computed
+        const res = u.parse({
+            units: {
+                choc: true,
+                tall: false,
+                literal: 'true',
+                big: 'u > 18',
+                mixed: 'choc and not tall',
+                unused: false,
+                spacing: 'choc ? 18 : 19',
+                height: 'tall ? cy : cy - 1',
+                doubled: 'choc * 2'
+            }
+        })
+        res.choc.should.be.true
+        res.tall.should.be.false
+        res.literal.should.be.true
+        res.big.should.be.true
+        res.mixed.should.be.true
+        res.unused.should.be.false
+        res.spacing.should.equal(18)
+        res.height.should.equal(16)
+        res.doubled.should.equal(2)
+        // a flag in variables overrides the units one, and ternaries follow it
+        const flipped = u.parse({
+            units: {
+                choc: true,
+                spacing: 'choc ? 18 : 19'
+            },
+            variables: {
+                choc: false
+            }
+        })
+        flipped.choc.should.be.false
+        flipped.spacing.should.equal(19)
+        // predefined units stay numeric, even when written as flags
+        for (const section of ['units', 'variables']) {
+            for (const key of ['u', '$default_autobind']) {
+                for (const val of [true, false, 'true', 'u > 18']) {
+                    u.parse.bind(this, {
+                        [section]: {
+                            [key]: val
+                        }
+                    }).should.throw(`Field "${section}.${key}" should be of type number!`)
+                }
+            }
+        }
+        // predefined units are evaluated before custom ones, so they cannot switch on a flag
+        u.parse.bind(this, {
+            units: {
+                choc: true,
+                u: 'choc ? 18 : 19'
+            }
+        }).should.throw('Field "units.u" should be of type number!')
+        u.parse.bind(this, {
+            units: {
+                choc: true,
+                $default_spread: 'choc ? 18 : 19'
+            }
+        }).should.throw('Field "units.$default_spread" should be of type number!')
+    })
+
     it('validation', function() {
         const bad_values = [
             ['to_edge', 'to_edge'],
@@ -82,9 +145,6 @@ describe('Units', function() {
             {a: 1},
             '',
             '   ',
-            true,
-            false,
-            'true',
             '[10, 20]',
             '1 +',
             'nope',
@@ -97,7 +157,7 @@ describe('Units', function() {
             '1; 2',
             'triangle_sss(1, 2, 3)'
         ]
-        // every non-numeric value under units or variables fails with its dotted field name
+        // every value that is neither a number nor a flag fails with its dotted field name
         for (const section of ['units', 'variables']) {
             for (const val of bad_values) {
                 u.parse.bind(this, {
@@ -105,7 +165,7 @@ describe('Units', function() {
                         to_edge: 5,
                         bad: val
                     }
-                }).should.throw(`Field "${section}.bad" should be of type number!`)
+                }).should.throw(`Field "${section}.bad" should be of type number or boolean!`)
             }
             // overriding a default unit with null, undefined, or $unset also fails instead of being skipped
             for (const val of [null, undefined, '$unset']) {
@@ -120,11 +180,11 @@ describe('Units', function() {
         u.parse.bind(this, {
             units: {a: 10},
             variables: {a: [10]}
-        }).should.throw('Field "variables.a" should be of type number!')
+        }).should.throw('Field "variables.a" should be of type number or boolean!')
         u.parse.bind(this, {
             units: {a: 10},
             variables: {a: null}
-        }).should.throw('Field "variables.a" should be of type number!')
+        }).should.throw('Field "variables.a" should be of type number or boolean!')
         // empty section headers (null in YAML) still behave as empty objects
         u.parse({units: null, variables: null}).u.should.equal(19)
     })

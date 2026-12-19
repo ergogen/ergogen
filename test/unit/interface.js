@@ -635,7 +635,7 @@ describe('Interface', function() {
 
     it('units validation', async function() {
         const reject = (yml, field) => ergogen.process(`${yml}\npoints.zones.matrix:\n`).should.be.rejectedWith(
-            `Field "${field}" should be of type number!`
+            `Field "${field}" should be of type number or boolean!`
         )
         await Promise.all([
             reject('units:\n  to_edge: 5\n  northeast: [to_edge, to_edge]', 'units.northeast'),
@@ -646,7 +646,6 @@ describe('Interface', function() {
             reject('units:\n  empty_list: []', 'units.empty_list'),
             reject('units:\n  blank: ""', 'units.blank'),
             reject('units:\n  empty:', 'units.empty'),
-            reject('units:\n  flag: true', 'units.flag'),
             reject('units:\n  matrix: "[10, 20]"', 'units.matrix'),
             reject('variables:\n  to_edge: 5\n  northeast: [to_edge, to_edge]', 'variables.northeast'),
             reject('variables:\n  single: [10]', 'variables.single')
@@ -660,6 +659,14 @@ describe('Interface', function() {
         inherited.units.a.should.equal(10)
         inherited.units.c.should.equal(15)
         should.not.exist(inherited.units.b)
+        // a flag is not a number, so number fields only take it through math
+        const shifted = shift => ergogen.process({
+            units: {choc: true},
+            'points.zones.matrix.anchor.shift': shift
+        }, {debug: true})
+        await shifted(['choc', 0]).should.be.rejectedWith('should contain numbers!')
+        const doubled = await shifted(['choc * 2', 0])
+        doubled.points.matrix.x.should.equal(2)
     })
 
     it('svg', async function() {

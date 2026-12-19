@@ -129,6 +129,28 @@ describe('Assert', function() {
         a.sane(1, 'name', 'string').should.throw('name')
     })
 
+    it('num_or_flag', function() {
+        // numbers and flags are taken as written
+        a.num_or_flag(3.14, 'name')().should.equal(3.14)
+        a.num_or_flag(true, 'name')().should.be.true
+        a.num_or_flag(false, 'name')().should.be.false
+        // strings are evaluated as math, into a number or a flag
+        a.num_or_flag('1 + 2', 'name')().should.equal(3)
+        a.num_or_flag('true', 'name')().should.be.true
+        a.num_or_flag('arst > 1', 'name')({arst: 2}).should.be.true
+        a.num_or_flag('arst ? 1 : 2', 'name')({arst: false}).should.equal(2)
+        // anything else fails with the field name
+        const msg = 'Field "name" should be of type number or boolean!'
+        a.num_or_flag('arst', 'name').should.throw(msg)
+        a.num_or_flag('', 'name').should.throw(msg)
+        a.num_or_flag('[10, 20]', 'name').should.throw(msg)
+        a.num_or_flag('5 cm', 'name').should.throw(msg)
+        a.num_or_flag(null, 'name').should.throw(msg)
+        a.num_or_flag(undefined, 'name').should.throw(msg)
+        a.num_or_flag([10], 'name').should.throw(msg)
+        a.num_or_flag({}, 'name').should.throw(msg)
+    })
+
     it('unexpected', function() {
         const good_keys = ['good']
         a.unexpected.bind(this, [], 'name', good_keys).should.throw('object')

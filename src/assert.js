@@ -82,6 +82,20 @@ const sane = exports.sane = (val, name, _type) => units => {
     return val
 }
 
+// custom units and variables can also be flags, so ternaries can switch on them
+exports.num_or_flag = (val, name) => units => {
+    let res = val
+    if (type(val) == 'string') {
+        try {
+            res = mathnum(val)(units)
+        } catch (err) {
+            res = undefined
+        }
+    }
+    assert(['number', 'boolean'].includes(type(res)), `Field "${name}" should be of type number or boolean!`)
+    return res
+}
+
 const unexpected = exports.unexpected = (obj, name, expected) => {
     const sane_obj = sane(obj, name, 'object')()
     for (const key of Object.keys(sane_obj)) {
