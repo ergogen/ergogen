@@ -5,7 +5,11 @@ const jszip = require('jszip')
 const ergogen = require('../../src/ergogen')
 const io = require('../../src/io')
 const footprints = require('../../src/footprints')
-const whats = require('../../src/outlines')._whats
+const points_lib = require('../../src/points')
+const Point = require('../../src/point')
+const outlines_lib = require('../../src/outlines')
+const pcbs_lib = require('../../src/pcbs')
+const whats = outlines_lib._whats
 
 describe('Internals', function() {
 
@@ -138,6 +142,42 @@ describe('Internals', function() {
             'outlines/dup.js': 'module.exports = () => {}',
             'outlines/dup.svg': '<svg><path d="M 0 0 L 10 0 L 10 10 Z" /></svg>'
         })).should.be.rejectedWith('Duplicate outline "dup" in bundle!')
+    })
+
+    it('should evaluate mirror axes and outline expansions once', function() {
+        let calls = 0
+        const units = {count: () => ++calls * 2}
+        points_lib._parse_axis('count()', 'mirror', {}, units).should.equal(2)
+        calls.should.equal(1)
+        // a point name still wins over a unit of the same name
+        const points = {matrix: new Point(4, 0, 0, {name: 'matrix'})}
+        points_lib._parse_axis('matrix', 'mirror', points, {matrix: 2}).should.equal(4)
+
+        calls = 0
+        const grown = part => m.exporter.toDXF(outlines_lib.parse({
+            grown: [{what: 'rectangle', where: true, size: 10, ...part}]
+        }, points, units).grown)
+        grown({expand: 'count()'}).should.equal(grown({expand: 2}))
+        // math in parentheses is still a number, not a shorthand
+        grown({expand: '(count() + 1)'}).should.equal(grown({expand: 5}))
+        // a shorthand evaluates only the part before its suffix
+        grown({expand: 'count()>'}).should.equal(grown({expand: 6, joints: 1}))
+        calls.should.equal(3)
+        grown.bind(this, {expand: 'count()x'}).should.throw('it should end with one of')
+    })
+
+    it('should evaluate footprint param defaults once', function() {
+        ergogen.inject('footprint', 'counted_test', {
+            params: {num: 'count()', flag: false},
+            body: p => `(num ${p.num}) (flag ${p.flag})`
+        })
+        let calls = 0
+        const place = pcbs_lib._footprint({}, () => 1, () => 'E1', {count: () => ++calls}, {})
+        const point = new Point(0, 0, 0, {name: 'matrix'})
+        place({what: 'counted_test'}, 'name', point).should.equal('(num 1) (flag false)')
+        // a boolean param written as math is evaluated once too
+        place({what: 'counted_test', params: {flag: 'count() == 3'}}, 'name', point).should.equal('(num 2) (flag true)')
+        calls.should.equal(3)
     })
 
     it('should place parameterless custom footprints and validate params', async function() {

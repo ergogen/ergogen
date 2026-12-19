@@ -597,6 +597,31 @@ describe('Interface', function() {
             .should.contain('(toString given) (valueOf 5) (constructor VCC)')
     })
 
+    it('pcb params with assignments', async function() {
+        ergogen.inject('footprint', 'assignment_test', {
+            params: {num: 'n = n + 1', flag: false},
+            body: p => `(num ${p.num}) (flag ${p.flag})`
+        })
+        const res = await ergogen.process({
+            units: {n: 0},
+            'points.zones.matrix.rows': {bottom: {}, top: {}},
+            'pcbs.main.footprints': [
+                {what: 'assignment_test', where: true, params: {flag: 'n = n + 1'}},
+                {what: 'assignment_test', where: true, params: {num: 'pi', flag: 'pi = 4'}}
+            ]
+        }, {debug: true})
+        // an assignment in a default or a boolean param gives the same value at every point,
+        // and a constant it assigns keeps its value for the next placement
+        res.pcbs.main.match(/\(num \S+\) \(flag \S+\)/g).should.deep.equal([
+            '(num 1) (flag true)',
+            '(num 1) (flag true)',
+            `(num ${Math.PI}) (flag false)`,
+            `(num ${Math.PI}) (flag false)`
+        ])
+        res.units.n.should.equal(0)
+        res.units.should.not.have.property('pi')
+    })
+
     it('strings as written', async function() {
         // names that would evaluate as math still name outlines and cases
         const named = await ergogen.process({

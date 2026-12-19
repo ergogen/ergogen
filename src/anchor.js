@@ -134,8 +134,8 @@ const anchor = exports.parse = (raw, name, points={}, start=new Point(), mirror=
         const is_point = a.type(config) == 'string' && (
             u.has(points, config) || (mirror && u.has(points, mirror_ref(config)))
         )
-        if (!is_point && a.is_num(config)(units)) {
-            let angle = a.sane(config, name, 'number')(units)
+        const angle = is_point ? undefined : a.num(config)(units)
+        if (angle !== undefined) {
             point.rotate(angle, false, resist)
         // recursive case: points turns "towards" target anchor
         } else {

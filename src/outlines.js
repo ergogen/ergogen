@@ -333,14 +333,20 @@ const whats = exports._whats = Object.assign(Object.create(null), {
 })
 
 const expand_shorthand = (config, name, units) => {
-    if (a.type(config.expand) == 'string' && !a.is_num(config.expand)(units)) {
-        const prefix = config.expand.slice(0, -1)
-        const suffix = config.expand.slice(-1)
-        const valid_suffixes = [')', '>', ']']
-        a.assert(valid_suffixes.includes(suffix), `If field "${name}" is a string, ` +
-            `it should end with one of [${valid_suffixes.map(s => `'${s}'`).join(', ')}]!`)
-        config.expand = prefix
-        config.joints = config.joints || valid_suffixes.indexOf(suffix)
+    if (a.type(config.expand) == 'string') {
+        // plain math is evaluated here, so it isn't evaluated again as a number
+        const expand = a.num(config.expand)(units)
+        if (expand !== undefined) {
+            config.expand = expand
+        } else {
+            const prefix = config.expand.slice(0, -1)
+            const suffix = config.expand.slice(-1)
+            const valid_suffixes = [')', '>', ']']
+            a.assert(valid_suffixes.includes(suffix), `If field "${name}" is a string, ` +
+                `it should end with one of [${valid_suffixes.map(s => `'${s}'`).join(', ')}]!`)
+            config.expand = prefix
+            config.joints = config.joints || valid_suffixes.indexOf(suffix)
+        }
     }
     
     if (a.type(config.joints) == 'string') {

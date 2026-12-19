@@ -243,7 +243,8 @@ const parse_axis = exports._parse_axis = (config, name, points, units) => {
     if (config === undefined) return undefined
     // a point name takes precedence over a number, as in orient and rotate
     const is_point = a.type(config) == 'string' && u.has(points, config)
-    if (!is_point && a.is_num(config)(units)) return a.sane(config, name, 'number')(units)
+    const axis = is_point ? undefined : a.num(config)(units)
+    if (axis !== undefined) return axis
     let distance = 0
     if (a.type(config) == 'object') {
         distance = a.sane(config.distance || 0, `${name}.distance`, 'number')(units)

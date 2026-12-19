@@ -62,11 +62,13 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
 
         // expand param definition shorthand
         let parsed_def = param_def
-        const def_type = a.is_num(param_def)(units) ? 'number' : a.type(param_def)
+        // math in a default is evaluated once, so it isn't evaluated again for its value
+        const def_num = a.num(param_def)(units)
+        const def_type = def_num !== undefined ? 'number' : a.type(param_def)
         if (def_type == 'string') {
             parsed_def = {type: 'string', value: param_def}
         } else if (def_type == 'number') {
-            parsed_def = {type: 'number', value: a.mathnum(param_def)(units)}
+            parsed_def = {type: 'number', value: def_num}
         } else if (def_type == 'boolean') {
             parsed_def = {type: 'boolean', value: param_def}
         } else if (def_type == 'array') {
@@ -93,7 +95,8 @@ const footprint = exports._footprint = (points, net_indexer, component_indexer, 
         const converters = {
             string: v => v,
             number: v => a.sane(v, `${name}.params.${param_name}`, 'number')(units),
-            boolean: v => [1, true].includes(a.mathnum(v)(units)),
+            // evaluated on a copy of the units, so an assignment like `pi = 4` can't change them
+            boolean: v => [1, true].includes(a.mathnum(v)({...units})),
             array: v => yaml.load(v),
             object: v => yaml.load(v),
             net: v => v,

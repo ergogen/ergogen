@@ -65,37 +65,47 @@ const type = exports.type = val => {
     return typeof val
 }
 
-// numbers can also be written as math, so only fields expecting a number try to evaluate strings
-const is_num = exports.is_num = val => units => {
-    if (type(val) == 'number') return true
-    if (type(val) != 'string') return false
+// evaluates math once, on a copy of the units, so an assignment like `pi = 4` can't change them
+const evaluate = (val, units) => {
+    // adding 0 turns -0 into 0, so outputs never show -0.0
+    if (type(val) == 'number') return {result: val + 0}
+    if (type(val) != 'string') return {result: val}
     try {
-        return type(mathnum(val)(units)) == 'number'
+        return {result: mathnum(val)({...units})}
     } catch (err) {
-        return false
+        return {detail: ` ${err.message}`}
     }
 }
 
-const is_type = (val, _type, units) => _type == 'number' ? is_num(val)(units) : type(val) == _type
+// numbers can also be written as math, so only fields expecting a number try to evaluate strings
+// gives the number or undefined, so a field that may also be something else evaluates only once
+const num = exports.num = val => units => {
+    const {result} = evaluate(val, units)
+    return type(result) == 'number' ? result : undefined
+}
+
+exports.is_num = val => units => num(val)(units) !== undefined
+
+// checks what the value evaluates to, keeping the reason when its math fails
+const evaluated = (val, units, types, msg) => {
+    const {result, detail=''} = evaluate(val, units)
+    assert(types.includes(type(result)), `${msg}${detail}`)
+    return result
+}
+
+const typed = (val, _type, units, msg) => {
+    if (_type == 'number') return evaluated(val, units, ['number'], msg)
+    assert(type(val) == _type, msg)
+    return val
+}
 
 const sane = exports.sane = (val, name, _type) => units => {
-    assert(is_type(val, _type, units), `Field "${name}" should be of type ${_type}!`)
-    if (_type == 'number') return mathnum(val)(units)
-    return val
+    return typed(val, _type, units, `Field "${name}" should be of type ${_type}!`)
 }
 
 // custom units and variables can also be flags, so ternaries can switch on them
 exports.num_or_flag = (val, name) => units => {
-    let res = val
-    if (type(val) == 'string') {
-        try {
-            res = mathnum(val)(units)
-        } catch (err) {
-            res = undefined
-        }
-    }
-    assert(['number', 'boolean'].includes(type(res)), `Field "${name}" should be of type number or boolean!`)
-    return res
+    return evaluated(val, units, ['number', 'boolean'], `Field "${name}" should be of type number or boolean!`)
 }
 
 const unexpected = exports.unexpected = (obj, name, expected) => {
@@ -114,11 +124,7 @@ const arr = exports.arr = (raw, name, length, _type, _default) => units => {
     assert(type(raw) == 'array', `Field "${name}" should be an array!`)
     assert(length == 0 || raw.length == length, `Field "${name}" should be an array of length ${length}!`)
     raw = raw.map(val => val === undefined ? _default : val)
-    raw.map(val => assert(is_type(val, _type, units), `Field "${name}" should contain ${_type}s!`))
-    if (_type == 'number') {
-        raw = raw.map(val => mathnum(val)(units))
-    }
-    return raw
+    return raw.map(val => typed(val, _type, units, `Field "${name}" should contain ${_type}s!`))
 }
 
 const numarr = exports.numarr = (raw, name, length) => units => arr(raw, name, length, 'number', 0)(units)

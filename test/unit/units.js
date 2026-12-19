@@ -189,6 +189,46 @@ describe('Units', function() {
         u.parse({units: null, variables: null}).u.should.equal(19)
     })
 
+    it('math errors', function() {
+        // the reason for a failed expression follows the dotted field name
+        for (const section of ['units', 'variables']) {
+            const fails = (key, val, reason) => u.parse.bind(this, {
+                [section]: {a: 5, [key]: val}
+            }).should.throw(`Field "${section}.${key}" ${reason}`)
+            // custom units can be numbers or flags
+            fails('b', 'a + c', 'should be of type number or boolean! Undefined symbol c')
+            fails('b', 'a +', 'should be of type number or boolean! Unexpected end of expression')
+            fails('b', 'triangle_sss(1, 2, 3)', 'should be of type number or boolean! Sides in "triangle_sss" must form')
+            // predefined units can only be numbers
+            fails('u', 'U + c', 'should be of type number! Undefined symbol c')
+            fails('u', 'triangle_asa(90, 10, 90)', 'should be of type number! Angles in "triangle_asa" must form')
+        }
+    })
+
+    it('assignments', function() {
+        for (const section of ['units', 'variables']) {
+            // an assignment only sets the entry it's written in
+            const counter = u.parse({[section]: {n: 3, x: 'n = n + 1', y: 'n'}})
+            counter.n.should.equal(3)
+            counter.x.should.equal(4)
+            counter.y.should.equal(3)
+            // so it can't redefine a constant either
+            const constant = u.parse({[section]: {x: 'pi = 4', y: '2 * pi'}})
+            constant.x.should.equal(4)
+            constant.y.should.be.closeTo(2 * Math.PI, 1e-12)
+            constant.should.not.have.property('pi')
+            // or define a name for later entries
+            u.parse.bind(this, {
+                [section]: {x: 'tmp = 4', y: '2 * tmp'}
+            }).should.throw(`Field "${section}.y" should be of type number or boolean! Undefined symbol tmp`)
+            // the same goes for predefined units
+            const predefined = u.parse({[section]: {u: 'U = U + 1', x: 'U'}})
+            predefined.u.should.equal(20.05)
+            predefined.U.should.equal(19.05)
+            predefined.x.should.equal(19.05)
+        }
+    })
+
     it('mathjs constants', function() {
         const constants = [
             'e', 'E', 'pi', 'PI', 'phi', 'tau', 'i',

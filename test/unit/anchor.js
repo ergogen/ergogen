@@ -210,6 +210,14 @@ describe('Anchor', function() {
         check(parse({orient: '30'}, 'name', targets)(units), [0, 0, -45, {}])
     })
 
+    it('evaluates an angle once', function() {
+        let calls = 0
+        const units = {count: () => ++calls * 10}
+        check(parse({orient: 'count()'}, 'name')(units), [0, 0, 10, {}])
+        check(parse({rotate: 'count()'}, 'name')(units), [0, 0, 20, {}])
+        calls.should.equal(2)
+    })
+
     it('looks up the mirrored point before trying an angle', function() {
         const units = {thumb: 30}
         const config = {orient: 'thumb'}
