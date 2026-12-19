@@ -206,6 +206,20 @@ describe('Units', function() {
                 }).should.throw(`Field "${section}.${key}" cannot redefine mathjs constant "${key}"!`)
             }
         }
+        // so are the keywords that mathjs parses specially or never reads from the scope
+        for (const section of ['units', 'variables']) {
+            for (const key of ['true', 'false', 'null', 'undefined', 'end']) {
+                u.parse.bind(this, {
+                    [section]: {
+                        [key]: 10
+                    }
+                }).should.throw(`Field "${section}.${key}" cannot redefine mathjs constant "${key}"!`)
+            }
+        }
+        // `end` fails with the reserved name error, not a raw mathjs error
+        u.parse.bind(this, {
+            units: {end: 5, k: 1}
+        }).should.throw('Field "units.end" cannot redefine mathjs constant "end"!')
         // overriding a constant in both sections blames variables
         u.parse.bind(this, {
             units: {pi: 4},
