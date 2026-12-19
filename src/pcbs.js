@@ -216,9 +216,10 @@ exports.parse = (config, points, outlines, units) => {
         // and a component indexer
         const component_registry = new Map()
         const component_indexer = _class => {
-            const index = (component_registry.get(_class) || 0) + 1
-            component_registry.set(_class, index)
-            return `${_class}${index}`
+            const key = String(_class) // 1 and "1" print the same, so they share a count
+            const index = (component_registry.get(key) || 0) + 1
+            component_registry.set(key, index)
+            return `${key}${index}`
         }
 
         const footprints = []
