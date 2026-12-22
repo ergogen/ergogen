@@ -1,6 +1,7 @@
 const m = require('makerjs')
 const yaml = require('js-yaml')
 const ergogen = require('../../src/ergogen')
+const footprints = require('../../src/footprints')
 const {fixture} = require('../helpers/fixture')
 
 // fixtures
@@ -573,11 +574,15 @@ describe('Interface', function() {
         ;(await footprint('arrobj_test', {start: {x: 1, y: 2}, end: [[3, 4]]})).pcbs.main
             .should.contain('(fp_line (start 1 2) (end 3 4) (layer Dwgs.User) (width 0.05))')
         // defaults the config did not write are never checked
-        ergogen.inject('footprint', 'unwritten_test', {
-            params: {num: {type: 'number', value: undefined}},
-            body: p => `(num ${p.num})`
-        })
-        ;(await footprint('unwritten_test', {})).pcbs.main.should.contain('(num undefined)')
+        try {
+            ergogen.inject('footprint', 'unwritten_test', {
+                params: {num: {type: 'number', value: undefined}},
+                body: p => `(num ${p.num})`
+            })
+            ;(await footprint('unwritten_test', {})).pcbs.main.should.contain('(num undefined)')
+        } finally {
+            delete footprints.unwritten_test
+        }
     })
 
     it('pcb params with non-finite numbers', async function() {
@@ -611,44 +616,52 @@ describe('Interface', function() {
 
     it('pcb params with inherited names', async function() {
         // a custom footprint can name its params like Object.prototype members
-        ergogen.inject('footprint', 'inherited_params_test', {
-            params: {toString: 'text', valueOf: 3, constructor: {type: 'net', value: 'GND'}},
-            body: p => `(toString ${p.toString}) (valueOf ${p.valueOf}) (constructor ${p.constructor.name})`
-        })
-        const pcb = async params => (await ergogen.process({
-            'points.zones.matrix': {},
-            'pcbs.main.footprints': [{what: 'inherited_params_test', where: true, params}]
-        })).pcbs.main
-        // omitted params get their defaults
-        ;(await pcb()).should.contain('(toString text) (valueOf 3) (constructor GND)')
-        // given params get the config values
-        ;(await pcb({toString: 'given', valueOf: 5, constructor: 'VCC'}))
-            .should.contain('(toString given) (valueOf 5) (constructor VCC)')
+        try {
+            ergogen.inject('footprint', 'inherited_params_test', {
+                params: {toString: 'text', valueOf: 3, constructor: {type: 'net', value: 'GND'}},
+                body: p => `(toString ${p.toString}) (valueOf ${p.valueOf}) (constructor ${p.constructor.name})`
+            })
+            const pcb = async params => (await ergogen.process({
+                'points.zones.matrix': {},
+                'pcbs.main.footprints': [{what: 'inherited_params_test', where: true, params}]
+            })).pcbs.main
+            // omitted params get their defaults
+            ;(await pcb()).should.contain('(toString text) (valueOf 3) (constructor GND)')
+            // given params get the config values
+            ;(await pcb({toString: 'given', valueOf: 5, constructor: 'VCC'}))
+                .should.contain('(toString given) (valueOf 5) (constructor VCC)')
+        } finally {
+            delete footprints.inherited_params_test
+        }
     })
 
     it('pcb params with assignments', async function() {
-        ergogen.inject('footprint', 'assignment_test', {
-            params: {num: 'n = n + 1', flag: false},
-            body: p => `(num ${p.num}) (flag ${p.flag})`
-        })
-        const res = await ergogen.process({
-            units: {n: 0},
-            'points.zones.matrix.rows': {bottom: {}, top: {}},
-            'pcbs.main.footprints': [
-                {what: 'assignment_test', where: true, params: {flag: 'n = n + 1'}},
-                {what: 'assignment_test', where: true, params: {num: 'pi', flag: 'pi = 4'}}
-            ]
-        }, {debug: true})
-        // an assignment in a default or a boolean param gives the same value at every point,
-        // and a constant it assigns keeps its value for the next placement
-        res.pcbs.main.match(/\(num \S+\) \(flag \S+\)/g).should.deep.equal([
-            '(num 1) (flag true)',
-            '(num 1) (flag true)',
-            `(num ${Math.PI}) (flag false)`,
-            `(num ${Math.PI}) (flag false)`
-        ])
-        res.units.n.should.equal(0)
-        res.units.should.not.have.property('pi')
+        try {
+            ergogen.inject('footprint', 'assignment_test', {
+                params: {num: 'n = n + 1', flag: false},
+                body: p => `(num ${p.num}) (flag ${p.flag})`
+            })
+            const res = await ergogen.process({
+                units: {n: 0},
+                'points.zones.matrix.rows': {bottom: {}, top: {}},
+                'pcbs.main.footprints': [
+                    {what: 'assignment_test', where: true, params: {flag: 'n = n + 1'}},
+                    {what: 'assignment_test', where: true, params: {num: 'pi', flag: 'pi = 4'}}
+                ]
+            }, {debug: true})
+            // an assignment in a default or a boolean param gives the same value at every point,
+            // and a constant it assigns keeps its value for the next placement
+            res.pcbs.main.match(/\(num \S+\) \(flag \S+\)/g).should.deep.equal([
+                '(num 1) (flag true)',
+                '(num 1) (flag true)',
+                `(num ${Math.PI}) (flag false)`,
+                `(num ${Math.PI}) (flag false)`
+            ])
+            res.units.n.should.equal(0)
+            res.units.should.not.have.property('pi')
+        } finally {
+            delete footprints.assignment_test
+        }
     })
 
     it('strings as written', async function() {
@@ -676,16 +689,20 @@ describe('Interface', function() {
         named_joints.should.not.equal((await joints(1)).outlines.grown.dxf)
 
         // footprint params written as math are evaluated for number and boolean params only
-        ergogen.inject('footprint', 'as_written_test', {
-            params: {num: 0, flag: false, on: false, text: '', end: {type: 'anchor', value: {}}},
-            body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag}) (on ${typeof p.on} ${p.on}) (text ${p.text}) (end ${p.end.x})`
-        })
-        const params = (await ergogen.process({
-            units: {choc: true},
-            'points.zones': {matrix: {}, 1: {anchor: {shift: [5, 0]}}},
-            'pcbs.main.footprints': [{what: 'as_written_test', where: 'matrix', params: {num: '1+2', flag: '0', on: 'choc', text: '1+2', end: '1'}}]
-        })).pcbs.main
-        params.should.contain('(num number 3) (flag boolean false) (on boolean true) (text 1+2) (end 5)')
+        try {
+            ergogen.inject('footprint', 'as_written_test', {
+                params: {num: 0, flag: false, on: false, text: '', end: {type: 'anchor', value: {}}},
+                body: p => `(num ${typeof p.num} ${p.num}) (flag ${typeof p.flag} ${p.flag}) (on ${typeof p.on} ${p.on}) (text ${p.text}) (end ${p.end.x})`
+            })
+            const params = (await ergogen.process({
+                units: {choc: true},
+                'points.zones': {matrix: {}, 1: {anchor: {shift: [5, 0]}}},
+                'pcbs.main.footprints': [{what: 'as_written_test', where: 'matrix', params: {num: '1+2', flag: '0', on: 'choc', text: '1+2', end: '1'}}]
+            })).pcbs.main
+            params.should.contain('(num number 3) (flag boolean false) (on boolean true) (text 1+2) (end 5)')
+        } finally {
+            delete footprints.as_written_test
+        }
     })
 
     it('units validation', async function() {

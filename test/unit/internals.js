@@ -167,17 +167,21 @@ describe('Internals', function() {
     })
 
     it('should evaluate footprint param defaults once', function() {
-        ergogen.inject('footprint', 'counted_test', {
-            params: {num: 'count()', flag: false},
-            body: p => `(num ${p.num}) (flag ${p.flag})`
-        })
-        let calls = 0
-        const place = pcbs_lib._footprint({}, () => 1, () => 'E1', {count: () => ++calls}, {})
-        const point = new Point(0, 0, 0, {name: 'matrix'})
-        place({what: 'counted_test'}, 'name', point).should.equal('(num 1) (flag false)')
-        // a boolean param written as math is evaluated once too
-        place({what: 'counted_test', params: {flag: 'count() == 3'}}, 'name', point).should.equal('(num 2) (flag true)')
-        calls.should.equal(3)
+        try {
+            ergogen.inject('footprint', 'counted_test', {
+                params: {num: 'count()', flag: false},
+                body: p => `(num ${p.num}) (flag ${p.flag})`
+            })
+            let calls = 0
+            const place = pcbs_lib._footprint({}, () => 1, () => 'E1', {count: () => ++calls}, {})
+            const point = new Point(0, 0, 0, {name: 'matrix'})
+            place({what: 'counted_test'}, 'name', point).should.equal('(num 1) (flag false)')
+            // a boolean param written as math is evaluated once too
+            place({what: 'counted_test', params: {flag: 'count() == 3'}}, 'name', point).should.equal('(num 2) (flag true)')
+            calls.should.equal(3)
+        } finally {
+            delete footprints.counted_test
+        }
     })
 
     it('should place parameterless custom footprints and validate params', async function() {
