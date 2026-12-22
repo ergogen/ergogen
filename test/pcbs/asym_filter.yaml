@@ -1,0 +1,28 @@
+points:
+  zones:
+    matrix:
+      columns:
+        paired:
+        # no mirror image, so it has nothing to clone
+        single.key.asym: source
+  mirror.distance: 100
+pcbs.main.footprints:
+  # both halves of the pair match, so each is cloned to the other
+  - what: pad
+    where: /matrix/
+    asym: clone
+    params: {back: false, net: "{{name}}"}
+  # only the mirrored half matches, so its clone is the source half
+  - what: pad
+    where: mirror_matrix_paired
+    asym: right
+    params: {back: false, net: "{{name}}"}
+  # the matches come first, then only the clones that didn't match themselves
+  - what: pad
+    where: [mirror_matrix_paired, matrix_single]
+    asym: both
+    params: {back: false, net: "{{name}}"}
+  # the mirrored half only
+  - what: pad
+    where: meta.mirrored ~ true
+    params: {back: false, net: "{{name}}"}

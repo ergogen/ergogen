@@ -20,6 +20,19 @@ describe('Utils', function() {
         u.deep(obj, 'a.b.c').should.equal(42)
         // deep access on nonexistent keys should be undefined without error
         should.equal(u.deep(obj, 'non.existent.key'), undefined)
+        // and reading creates nothing, not even through an inherited name
+        should.equal(u.deep(obj, '__proto__.d'), undefined)
+        obj.should.deep.equal({a: {b: {c: 42}}})
+        Object.getPrototypeOf(obj).should.equal(Object.prototype)
+        // inherited names are not followed, so setting through them creates own objects
+        u.deep(obj, 'toString.d', 1).toString.should.deep.equal({d: 1})
+        should.equal(Object.prototype.toString.d, undefined)
+    })
+
+    it('has', function() {
+        u.has({a: 0}, 'a').should.be.true
+        u.has({a: 0}, 'b').should.be.false
+        u.has({a: 0}, 'toString').should.be.false
     })
 
     it('template', function() {
@@ -153,6 +166,7 @@ describe('Utils', function() {
         u.semver('1.0').should.deep.equal(expected)
         u.semver.bind(this, '1.', 'name').should.throw()
         u.semver.bind(this, 'invalid', 'name').should.throw()
+        u.semver.bind(this, 1.2, 'name').should.throw('Field "name" should be of type string!')
     })
 
     it('satisfies', function() {

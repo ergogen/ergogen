@@ -1,0 +1,37 @@
+points.zones.matrix:
+outlines:
+  box:
+    - what: rectangle
+      size: 18
+  hole:
+    - what: circle
+      radius: 3
+  hidden:
+    - what: rectangle
+      size: 18
+      $skip: true
+cases:
+  empty_list: []
+  skipped_list:
+    - name: box
+      $skip: true
+  skipped_named:
+    base:
+      name: box
+      $skip: true
+  # the same as the box alone
+  plate:
+    - name: skipped_named
+      what: case
+      rotate: [0, 0, 45]
+    - box
+    - "-empty_list"
+    - "+skipped_list"
+    - "-hidden"
+  # intersecting with nothing drops the box, so only the hole is left
+  refilled:
+    - box
+    - "~skipped_list"
+    - "-box"
+    - hidden
+    - hole

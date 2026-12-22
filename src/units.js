@@ -1,5 +1,5 @@
+const u = require('./utils')
 const a = require('./assert')
-const prep = require('./prepare')
 
 const default_units = {
     U: 19.05,
@@ -16,14 +16,17 @@ const default_units = {
 }
 
 exports.parse = (config = {}) => {
-    const raw_units = prep.extend(
-        default_units,
-        a.sane(config.units || {}, 'units', 'object')(),
-        a.sane(config.variables || {}, 'variables', 'object')()
-    )
+    const raw_units = a.sane(config.units || {}, 'units', 'object')()
+    const raw_variables = a.sane(config.variables || {}, 'variables', 'object')()
+    const merged = {...default_units, ...raw_units, ...raw_variables}
     const units = {}
-    for (const [key, val] of Object.entries(raw_units)) {
-        units[key] = a.mathnum(val)(units)
+    for (const [key, val] of Object.entries(merged)) {
+        const section = u.has(raw_variables, key) ? 'variables' : 'units'
+        a.assert(!a.math_constants.has(key), `Field "${section}.${key}" cannot redefine mathjs constant "${key}"!`)
+        // predefined units feed number fields directly, while custom ones can also be flags
+        const field = `${section}.${key}`
+        const check = u.has(default_units, key) ? a.sane(val, field, 'number') : a.num_or_flag(val, field)
+        units[key] = check(units)
     }
     return units
 }

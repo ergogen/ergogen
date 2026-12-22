@@ -1,4 +1,5 @@
 const m = require('makerjs')
+const u = require('./utils')
 const a = require('./assert')
 const o = require('./operation')
 
@@ -39,7 +40,7 @@ exports.parse = (config, outlines, units) => {
     for (let [case_name, case_config] of Object.entries(cases_config)) {
 
         // config sanitization
-        if (a.type(case_config)() == 'array') {
+        if (a.type(case_config) == 'array') {
             case_config = {...case_config}
         }
         const parts = a.sane(case_config, `cases.${case_name}`, 'object')()
@@ -49,7 +50,7 @@ exports.parse = (config, outlines, units) => {
         const outline_dependencies = []
         let first = true
         for (let [part_name, part] of Object.entries(parts)) {
-            if (a.type(part)() == 'string') {
+            if (a.type(part) == 'string') {
                 part = o.operation(part, {
                     outline: Object.keys(outlines),
                     case: Object.keys(cases)
@@ -64,29 +65,46 @@ exports.parse = (config, outlines, units) => {
             const rotate = a.numarr(part.rotate || [0, 0, 0], `${part_qname}.rotate`, 3)(units)
             const operation = a.in(part.operation || 'add', `${part_qname}.operation`, ['add', 'subtract', 'intersect'])
 
+            // JSCAD can't subtract from, intersect or export an empty solid, so empty cases and outlines never reach the script
+            let skipped = !first && !body.length && operation != 'add'
+            first = false
+
             let base
             if (what == 'outline') {
-                const extrude = a.sane(part.extrude || 1, `${part_qname}.extrude`, 'number')(units)
+                const extrude = a.sane(part.extrude === undefined ? 1 : part.extrude, `${part_qname}.extrude`, 'number')(units)
+                a.assert(extrude !== 0, `Field "${part_qname}.extrude" should not be 0!`)
+                a.assert(u.has(outlines, name), `Field "${part_qname}.name" does not name a valid outline!`)
                 const outline = outlines[name]
-                a.assert(outline, `Field "${part_qname}.name" does not name a valid outline!`)
+                skipped = skipped || !m.measure.modelExtents(outline)
                 // This is a hack to separate multiple calls to the same outline with different extrude values
                 // I know it needlessly duplicates a lot of code, but it's the quickest fix in the short term
                 // And on the long run, we'll probably be moving to CADQuery anyway...
                 const extruded_name = `${name}_extrude_` + ('' + extrude).replace(/\D/g, '_')
-                if (!scripts[extruded_name]) {
+                if (!skipped && !scripts[extruded_name]) {
                     scripts[extruded_name] = m.exporter.toJscadScript(outline, {
                         functionName: `${extruded_name}_outline_fn`,
                         extrude: extrude,
                         indent: 4
                     })
                 }
-                outline_dependencies.push(extruded_name)
+                if (!skipped) outline_dependencies.push(extruded_name)
                 base = `${extruded_name}_outline_fn()`
             } else {
                 a.assert(part.extrude === undefined, `Field "${part_qname}.extrude" should not be used when what=case!`)
                 a.in(name, `${part_qname}.name`, Object.keys(cases))
-                case_dependencies.push(name)
+                skipped = skipped || cases[name].empty
+                if (!skipped) case_dependencies.push(name)
                 base = `${name}_case_fn()`
+            }
+
+            if (skipped) {
+                // nothing is left of the earlier parts, so the script doesn't need their functions either
+                if (operation == 'intersect') {
+                    body.length = 0
+                    case_dependencies.length = 0
+                    outline_dependencies.length = 0
+                }
+                continue
             }
 
             let op = 'union'
@@ -94,10 +112,9 @@ exports.parse = (config, outlines, units) => {
             else if (operation == 'intersect') op = 'intersect'
 
             let op_statement = `let result = ${part_var};`
-            if (!first) {
+            if (body.length) {
                 op_statement = `result = result.${op}(${part_var});`
             }
-            first = false
 
             body.push(`
 
@@ -119,6 +136,7 @@ exports.parse = (config, outlines, units) => {
         }
 
         cases[case_name] = {
+            empty: !body.length,
             body: `
 
                 function ${case_name}_case_fn() {
@@ -131,7 +149,7 @@ exports.parse = (config, outlines, units) => {
             outline_dependencies
         }
 
-        results[case_name] = resolve(case_name)
+        if (body.length) results[case_name] = resolve(case_name)
     }
 
     return results

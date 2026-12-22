@@ -1,0 +1,63 @@
+units:
+  step: 10
+points.zones.matrix:
+outlines:
+  coarse:
+    - what: path
+      segments:
+        - type: bezier
+          accuracy: 5
+          points:
+            - shift: [0, 0]
+            - shift: [10, 20]
+            - shift: [10, -20]
+  fine:
+    - what: path
+      segments:
+        - type: bezier
+          accuracy: 0.01
+          points:
+            - shift: [0, 0]
+            - shift: [10, 20]
+            - shift: [10, -20]
+  unit:
+    - what: path
+      segments:
+        - type: bezier
+          accuracy: step / 2
+          points:
+            - shift: [0, 0]
+            - shift: [10, 20]
+            - shift: [10, -20]
+  cubic-coarse:
+    - what: path
+      segments:
+        - type: bezier
+          accuracy: 5
+          points:
+            - shift: [-10, 0]
+            - shift: [-15, 20]
+            - shift: [50, 0]
+            - shift: [-15, -20]
+  cubic-fine:
+    - what: path
+      segments:
+        - type: bezier
+          accuracy: 0.01
+          points:
+            - shift: [-10, 0]
+            - shift: [-15, 20]
+            - shift: [50, 0]
+            - shift: [-15, -20]
+  continuation:
+    - what: path
+      segments:
+        - type: line
+          points:
+            - shift: [20, 0]
+            - shift: [-20, 0]
+        - type: bezier
+          accuracy: 5
+          points:
+            - shift: [10, 20]
+            - shift: [10, -20]

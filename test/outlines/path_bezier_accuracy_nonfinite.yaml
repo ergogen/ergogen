@@ -1,0 +1,11 @@
+points.zones.matrix:
+outlines:
+  bad:
+    - what: path
+      segments:
+        - type: bezier
+          accuracy: 1/0
+          points:
+            - shift: [0, 0]
+            - shift: [10, 20]
+            - shift: [10, -20]

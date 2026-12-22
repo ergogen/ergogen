@@ -1,0 +1,1 @@
+Field "outlines.bad.0.segments.0.accuracy" should be a positive finite number!

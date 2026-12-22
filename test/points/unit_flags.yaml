@@ -1,0 +1,21 @@
+units:
+  choc: true
+  big: u > 18
+  wide: choc and not big
+  unused: false
+  kx: "choc ? cx : u"
+  ky: "choc ? cy : u"
+variables:
+  big: false
+points:
+  zones:
+    matrix:
+      key:
+        spread: kx
+        padding: ky
+      columns:
+        one:
+        two.key.stagger: "wide ? 5 : 0"
+      rows:
+        bottom:
+        top:

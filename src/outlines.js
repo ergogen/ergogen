@@ -192,7 +192,7 @@ const outline = (config, name, points, outlines, units) => {
 
     // prepare params
     a.unexpected(config, `${name}`, ['name', 'origin'])
-    a.assert(outlines[config.name], `Field "${name}.name" does not name an existing outline!`)
+    a.assert(u.has(outlines, config.name), `Field "${name}.name" does not name an existing outline!`)
     const origin = anchor(config.origin || {}, `${name}.origin`, points)(units)
     
     // return shape function and its units
@@ -210,6 +210,7 @@ const path = (config, name, points, outlines, units) => {
     a.unexpected(config, `${name}`, ['segments'])
     const segments = a.sane(config.segments, `${name}.segments`, 'array')()
     const segments_points = [];
+    const segments_accuracy = []
     for(const [index, segment] of segments.entries()) {
       a.in(segment.type, `${name}.segments.${index}.type`, ['line', 'arc', 's_curve', 'bezier'])
       segments_points.push(a.sane(segment.points, `${name}.segments.${index}.points`, 'array')())
@@ -217,6 +218,11 @@ const path = (config, name, points, outlines, units) => {
       switch (segment.type) {
        case 'bezier':
           a.unexpected(segment, `${name}.segments.${index}`, ['type', `points`, 'accuracy'])
+          if (segment.accuracy !== undefined) {
+            const accuracy = a.sane(segment.accuracy, `${name}.segments.${index}.accuracy`, 'number')(units)
+            a.assert(Number.isFinite(accuracy) && accuracy > 0, `Field "${name}.segments.${index}.accuracy" should be a positive finite number!`)
+            segments_accuracy[index] = accuracy
+          }
           break
         case 'arc':
         case 'line':
@@ -290,7 +296,7 @@ const path = (config, name, points, outlines, units) => {
             shape.models[segment_name] = s_curve
             break
           case 'bezier':
-            let bezier = new m.models.BezierCurve(...parsed_points)
+            let bezier = new m.models.BezierCurve(parsed_points, segments_accuracy[index])
             shape.models[segment_name] = bezier
             break
         }
@@ -327,17 +333,23 @@ const whats = exports._whats = Object.assign(Object.create(null), {
 })
 
 const expand_shorthand = (config, name, units) => {
-    if (a.type(config.expand)(units) == 'string') {
-        const prefix = config.expand.slice(0, -1)
-        const suffix = config.expand.slice(-1)
-        const valid_suffixes = [')', '>', ']']
-        a.assert(valid_suffixes.includes(suffix), `If field "${name}" is a string, ` +
-            `it should end with one of [${valid_suffixes.map(s => `'${s}'`).join(', ')}]!`)
-        config.expand = prefix
-        config.joints = config.joints || valid_suffixes.indexOf(suffix)
+    if (a.type(config.expand) == 'string') {
+        // plain math is evaluated here, so it isn't evaluated again as a number
+        const expand = a.num(config.expand)(units)
+        if (expand !== undefined) {
+            config.expand = expand
+        } else {
+            const prefix = config.expand.slice(0, -1)
+            const suffix = config.expand.slice(-1)
+            const valid_suffixes = [')', '>', ']']
+            a.assert(valid_suffixes.includes(suffix), `If field "${name}" is a string, ` +
+                `it should end with one of [${valid_suffixes.map(s => `'${s}'`).join(', ')}]!`)
+            config.expand = prefix
+            config.joints = config.joints || valid_suffixes.indexOf(suffix)
+        }
     }
     
-    if (a.type(config.joints)(units) == 'string') {
+    if (a.type(config.joints) == 'string') {
         if (config.joints == 'round') config.joints = 0
         if (config.joints == 'pointy') config.joints = 1
         if (config.joints == 'beveled') config.joints = 2
@@ -358,7 +370,7 @@ exports.parse = (config, points, units) => {
 
         // each export can consist of multiple parts
         // either sub-objects or arrays are fine...
-        if (a.type(parts)() == 'array') {
+        if (a.type(parts) == 'array') {
             parts = {...parts}
         }
         parts = a.sane(parts, `outlines.${outline_name}`, 'object')()
@@ -368,7 +380,7 @@ exports.parse = (config, points, units) => {
             const name = `outlines.${outline_name}.${part_name}`
 
             // string part-shortcuts are expanded first
-            if (a.type(part)() == 'string') {
+            if (a.type(part) == 'string') {
                 part = o.operation(part, {outline: Object.keys(outlines)})
             }
 
@@ -444,6 +456,6 @@ exports.parse = (config, points, units) => {
 }
 
 exports.inject_outline = (name, outline) => {
-    a.assert(typeof outline == 'function', `Outline "${name}" should be a function!`)
+    a.assert(a.type(outline) == 'function', `Outline "${name}" should be a function!`)
     whats[name] = outline
 }

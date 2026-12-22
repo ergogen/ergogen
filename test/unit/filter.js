@@ -27,14 +27,17 @@ describe('Filter', function() {
         // points should only be returned on their respective halves
         // - so `source` is every match
         filter(true, '', points, undefined, 'source').should.deep.equal(Object.values(points))
-        // - `clone` is the mirror image of every match, which maps one to mirror_one, and two/three to nothing (as they don't have mirror parts)
-        // mirror_one is not cloned back to one, as its source half also matched
-        filter(true, '', points, undefined, 'clone').should.deep.equal([points.mirror_one])
-        filter('/^o/', '', points, undefined, 'clone').should.deep.equal([points.mirror_one])
-        // but a match on the mirrored half only still clones back to the source half
+        // - `clone` is the mirror image of every match, which maps one to mirror_one, mirror_one to one, and two/three to nothing (as they don't have mirror parts)
+        filter(true, '', points, undefined, 'clone').should.deep.equal([points.mirror_one, points.one])
+        filter('/^o/', '', points, undefined, 'clone').should.deep.equal([points.mirror_one, points.one])
+        // each match is mirrored on its own, so a match on one half only lands on the other
+        filter('one', '', points, undefined, 'clone').should.deep.equal([points.mirror_one])
         filter('mirror_one', '', points, undefined, 'clone').should.deep.equal([points.one])
-        // - and `both` is every match plus its mirror image as well
+        // - and `both` is every match plus its mirror image as well, without duplicates
         filter(true, '', points, undefined, 'both').should.deep.equal(Object.values(points))
+        filter('mirror_one', '', points, undefined, 'both').should.deep.equal([points.mirror_one, points.one])
+        // the mirrored half alone can be matched directly, without `asym`
+        filter('meta.mirrored ~ true', '', points).should.deep.equal([points.mirror_one])
         // objects just propagate to anchor (and then wrap in array for consistency)
         filter({}, '', points).should.deep.equal([anchor({}, '', points)()])
         filter({}, '', points, undefined, 'source').should.deep.equal([anchor({}, '', points)()])
@@ -44,6 +47,16 @@ describe('Filter', function() {
 
     const names = points => points.map(p => p.meta.name)
     
+    it('inherited mirror names', function() {
+        // points that mirror to an inherited name (like "toString") have no mirror pair to clone
+        const inherited = {}
+        for (const name of ['mirror_toString', 'mirror_constructor', 'mirror___proto__']) {
+            inherited[name] = new Point(0, 0, 0, {name})
+        }
+        filter(true, '', inherited, undefined, 'clone').should.deep.equal([])
+        filter('mirror_toString', '', inherited, undefined, 'both').should.deep.equal([inherited.mirror_toString])
+    })
+
     it('similar', function() {
         // simple name string
         names(filter('one', '', points)).should.deep.equal(['one'])
@@ -59,6 +72,11 @@ describe('Filter', function() {
         // negation
         names(filter('meta.tags ~ -/n/', '', points)).should.deep.equal(['one', 'three', 'mirror_one'])
         names(filter('meta.name,meta.tags ~ -/n/', '', points)).should.deep.equal(['three'])
+        // keys can reach inherited fields, like the "p" getter, and reading them changes no point
+        names(filter('p.1 ~ 2', '', points)).should.deep.equal(['two'])
+        names(filter('meta.missing.key,__proto__.key ~ key', '', points)).should.deep.equal([])
+        points.one.should.be.an.instanceof(Point)
+        points.one.meta.should.deep.equal({name: 'one', tags: ['odd']})
         // arrays OR by default at odd levels (including top level)...
         names(filter(['one', 'two'], '', points)).should.deep.equal(['one', 'two'])
         // ...and AND at even levels
@@ -68,6 +86,9 @@ describe('Filter', function() {
         // empty arrays should work, too (or by default is false, and by default is true)
         names(filter([], '', points)).should.deep.equal([])
         names(filter([[]], '', points)).should.deep.equal(Object.values(points).map(p => p.meta.name))
+        // names that would evaluate as math are still names
+        const u_point = new Point(0, 0, 0, {name: 'u'})
+        names(filter('u', '', {u: u_point}, {u: 19})).should.deep.equal(['u'])
         // invalid regexes should throw meaningful errors
         filter.bind(this, '/\\/', '', points).should.throw('Invalid regex')
         // anything other than string/array/object/undefined is also an error

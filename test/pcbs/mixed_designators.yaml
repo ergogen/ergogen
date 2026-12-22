@@ -1,0 +1,36 @@
+points.zones.matrix:
+pcbs:
+  references.footprints:
+    number:
+      what: pad
+      params:
+        designator: 1
+        net: P
+    text:
+      what: pad
+      params:
+        designator: "1"
+        net: P
+    boolean:
+      what: pad
+      params:
+        designator: true
+        net: P
+    boolean_text:
+      what: pad
+      params:
+        designator: "true"
+        net: P
+  local_nets.footprints:
+    number:
+      what: dynamic_net_test
+      params.designator: 1
+    text:
+      what: dynamic_net_test
+      params.designator: "1"
+    boolean:
+      what: dynamic_net_test
+      params.designator: true
+    boolean_text:
+      what: dynamic_net_test
+      params.designator: "true"
