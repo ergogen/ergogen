@@ -100,6 +100,16 @@ describe('Internals', function() {
         Object.keys(whats).should.deep.equal(registry_before)
     })
 
+    it('should place an injected footprint without params', async function() {
+        ergogen.inject('footprint', 'bare_footprint', {body: p => `(module bare (layer F.Cu) ${p.at})`})
+        const result = await ergogen.process({
+            points: {zones: {matrix: null}},
+            outlines: {box: [{what: 'rectangle', size: 20}]},
+            pcbs: {board: {outlines: {board: {outline: 'box'}}, footprints: [{what: 'bare_footprint', where: true}]}}
+        })
+        result.pcbs.board.should.contain('(module bare')
+    })
+
     it('should overwrite existing injections on duplicate register calls', async function() {
         ergogen.inject('footprint', 'overwrite_footprint', {params: {}, body: () => 'first-footprint-body'})
         ergogen.inject('footprint', 'overwrite_footprint', {params: {}, body: () => 'second-footprint-body'})
